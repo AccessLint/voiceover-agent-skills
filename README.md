@@ -2,7 +2,16 @@
 
 A Codex plugin for task-based testing with macOS VoiceOver. It includes the `voiceover-test` skill, a local Safari smoke fixture, and optional AppleScript helpers for system-wide key delivery and phrase sampling. Live runs need an interactive Mac, a working VoiceOver input route, and an observable output channel. See the [macOS setup and permission checks](skills/voiceover-test/references/macos.md).
 
-## Install from a local marketplace
+## Install from GitHub
+
+```sh
+codex plugin marketplace add AccessLint/voiceover-testing
+codex plugin add voiceover-testing@voiceover-testing-local
+```
+
+Select **VoiceOver Testing** in a new Codex chat on the Mac where you want to run the test. [Codex marketplace documentation](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli)
+
+## Install from a checkout or ZIP
 
 Open this standalone project folder in Codex, then find **VoiceOver Testing** under the **VoiceOver Testing Local** source in the Plugins Directory. Restart the desktop app if the source was just added.
 
