@@ -19,6 +19,10 @@ Use the tool's native macOS app or desktop surface for the target window and Voi
 
 For web content, try the rotor's **Window Spots** list when available and select the entry corresponding to the page's content. Verify the entry before pressing Return. Otherwise navigate to the web area with VoiceOver and interact when required. After a rotor jump, check where the VoiceOver cursor actually landed. Rotor category names and contents depend on the app, language, settings, and page.
 
+### Claude Code
+
+Run the skill in an interactive Claude Code session on the test Mac. If the built-in `computer-use` server is available, enable it through `/mcp` and follow Claude Code's macOS and per-app permission prompts. Browser access may be view-only. Verify which commands the session can deliver and use the AppleScript helpers below when the shell host has the required permissions. A test needs both a permitted VoiceOver input path and an observable output channel. [Claude Code computer use](https://code.claude.com/docs/en/computer-use)
+
 ## Verify input and output
 
 | What you see | What to check |

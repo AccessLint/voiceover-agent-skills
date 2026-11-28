@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "voiceover-testing",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
   "author": {
     "name": "AccessLint",

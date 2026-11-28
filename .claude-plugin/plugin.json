@@ -1,0 +1,12 @@
+{
+  "name": "voiceover-testing",
+  "displayName": "VoiceOver Testing",
+  "version": "0.1.2",
+  "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
+  "author": {
+    "name": "AccessLint",
+    "url": "https://accesslint.com"
+  },
+  "repository": "https://github.com/AccessLint/voiceover-agent-skills",
+  "keywords": ["accessibility", "voiceover", "screen-reader", "macos", "testing"]
+}

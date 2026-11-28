@@ -1,8 +1,10 @@
 # VoiceOver Testing
 
-A Codex plugin for task-based testing with macOS VoiceOver. It includes the `voiceover-test` skill, a local Safari smoke fixture, and optional AppleScript helpers for system-wide key delivery and phrase sampling. Live runs need an interactive Mac, a working VoiceOver input route, and an observable output channel. See the [macOS setup and permission checks](skills/voiceover-test/references/macos.md).
+A plugin for task-based testing with macOS VoiceOver from Codex or Claude Code. It includes the `voiceover-test` skill, a local Safari smoke fixture, and optional AppleScript helpers for system-wide key delivery and phrase sampling. Live runs need an interactive Mac, a working VoiceOver input route, and an observable output channel. See the [macOS setup and permission checks](skills/voiceover-test/references/macos.md).
 
 ## Install from GitHub
+
+### Codex
 
 ```sh
 codex plugin marketplace add AccessLint/skills
@@ -11,7 +13,16 @@ codex plugin add voiceover-testing@accesslint
 
 Select **VoiceOver Testing** in a new Codex chat on the Mac where you want to run the test. [Codex marketplace documentation](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli)
 
-## Install from a checkout or ZIP
+### Claude Code
+
+```sh
+claude plugin marketplace add AccessLint/skills
+claude plugin install voiceover-testing@accesslint
+```
+
+If you already have the AccessLint marketplace, run `claude plugin marketplace update accesslint` before installing. Start an interactive Claude Code session on the Mac and invoke `/voiceover-testing:voiceover-test` or ask for a VoiceOver test in plain language. See the [Claude Code desktop setup](skills/voiceover-test/references/macos.md#claude-code) for input and observation options.
+
+## Install from a checkout or ZIP in Codex
 
 Open this standalone project folder in Codex, then find **VoiceOver Testing** under the **VoiceOver Testing Local** source in the Plugins Directory. Restart the desktop app if the source was just added.
 
