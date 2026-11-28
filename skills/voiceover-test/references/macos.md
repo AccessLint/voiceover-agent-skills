@@ -1,0 +1,76 @@
+# macOS controls and evidence
+
+## Start with desktop computer use
+
+Use the tool's native macOS app or desktop surface for the target window and VoiceOver Utility. An app-targeted or browser automation keypress might reach the window without reaching VoiceOver. Verify a system chord by observing the VoiceOver cursor move or the VoiceOver rotor open. Use ordinary keyboard commands for browser setup. Once the task starts, drive the target with VoiceOver and keyboard actions appropriate to the control.
+
+- `Command-F5` toggles VoiceOver. Check whether it is currently on before using it. If the desktop tool cannot send that shortcut system-wide, open **System Settings → Accessibility → VoiceOver** and use the switch. Verify the resulting state there or with the `status` command below. A list of app windows may omit VoiceOver even when it is running.
+- Open **VoiceOver Utility** through Spotlight, or use `VO-Fn-F8` with VoiceOver on. Depending on function-key settings, `VO-F8` may work. In **Commands**, confirm the modifier and whether Quick Nav is active. `VO` means the configured VoiceOver modifier. Examples below use Control+Option.
+- In **Visuals → Panels and Menus**, locate **Show caption panel**. Read it from a desktop screenshot after each action and capture it promptly for transient announcements. A screenshot scoped to the target window may omit the separate caption panel. Use a desktop-wide view, audible speech, or AppleScript sampling if available. Record the actual panel text and whether it was truncated or replaced. Leave speech, verbosity, cursor tracking, and rotor preferences at their starting values unless the test needs a particular setting. The **Web → Web Rotor** options can explain unavailable categories.
+
+| Intent | Input |
+| --- | --- |
+| Move the VoiceOver cursor | `VO-Right Arrow` or `VO-Left Arrow` |
+| Enter or leave an area or group | `VO-Shift-Down Arrow` or `VO-Shift-Up Arrow` |
+| Activate the item in the VoiceOver cursor | `VO-Space` |
+| Open and use the web rotor | `VO-U`, then Left/Right to change lists, Up/Down to choose, Return or Space to jump. If plain Left/Right moves between entries on your setup, use `VO-Left` or `VO-Right` and confirm the announced list. Escape dismisses it. |
+| Move the VoiceOver cursor to keyboard focus during setup | `VO-Shift-Fn-F4` or `VO-Shift-F4` according to function-key settings. |
+| Test keyboard focus or a widget's own keyboard handling | `Tab`, `Shift-Tab`, or the widget's documented keys. Check Quick Nav if an arrow key is intercepted. |
+
+For web content, try the rotor's **Window Spots** list when available and select the entry corresponding to the page's content. Verify the entry before pressing Return. Otherwise navigate to the web area with VoiceOver and interact when required. After a rotor jump, check where the VoiceOver cursor actually landed. Rotor category names and contents depend on the app, language, settings, and page.
+
+## Verify input and output
+
+| What you see | What to check |
+| --- | --- |
+| `Command-F5` leaves VoiceOver off | Turn it on through System Settings and verify the switch or the helper's `status` command. |
+| The target responds to ordinary keys but the VoiceOver rotor or cursor does not respond | Verify the modifier in Utility and the actual foreground app. Test one system-wide chord. If the tool targets the app window directly, use the keyboard helper below from the same Mac. |
+| VoiceOver still speaks items from the setup window after switching apps | After focusing a known item in the target with the keyboard, move the VoiceOver cursor to keyboard focus. Confirm both locations. Use this to establish a starting position before testing and leave focus behavior undisturbed while measuring a transition. |
+| VoiceOver is on and the target screenshot lacks captions | Check **Show caption panel** in Utility and use a desktop-wide capture that includes overlays. If using a desktop recorder, follow its macOS Screen & System Audio Recording setup. If full desktop capture or speech is unavailable, use the phrase helper. |
+| macOS denies an Apple event | Check **Privacy & Security → Automation** for the app hosting the shell and the specific target. Check the Utility toggle when reading VoiceOver phrases. Use a permission prompt presented by macOS when authorization is needed. |
+| System Events reports `-1719` or “not allowed assistive access” | Check **Privacy & Security → Accessibility** for the shell's host app. The desktop computer-use service and the app hosting the shell may be separate entries. Verify the route again from the actual test shell after any approved change. |
+| The phrase helper times out or cannot get the last phrase | Check for a pending macOS authorization dialog from VoiceOver Utility. After it clears, verify scripting and Automation are on. If the helper still fails, restart VoiceOver when doing so will avoid interrupting the user. Focus the target, generate a known announcement, and retry `phrase`. |
+
+## Read VoiceOver phrases with AppleScript
+
+Use this only on the same Mac and desktop as the test. Run the helper via a local shell that does not steal foreground focus. Keep the target in front and verify the frontmost window if a permission dialog appears.
+
+1. In **VoiceOver Utility → General**, enable **Allow VoiceOver to be controlled with AppleScript** if needed and allowed in the test session. Keep a record of the original setting. Utility may request local authentication separately from the privacy permissions in System Settings. Verify that the checkbox is on after the prompt clears.
+2. macOS may ask to allow the invoking app to automate VoiceOver. Use the supported OS permission prompt or **System Settings → Privacy & Security → Automation** for the actual runner. Have the user handle a permission prompt that requires their approval. If permission is unavailable or declined, continue with captions or audible speech if possible. The read-only helper has no `System Events` dependency.
+3. From the skill directory, run one of these commands. Use an absolute path to the script if the shell has a different working directory.
+
+```sh
+/usr/bin/osascript scripts/observe.applescript status
+/usr/bin/osascript scripts/observe.applescript phrase
+/usr/bin/osascript scripts/observe.applescript cursors
+/usr/bin/osascript scripts/observe.applescript watch 8
+```
+
+`status` checks whether VoiceOver is running without starting it. `phrase` reads the most recent phrase. `cursors` reads the items at the VoiceOver and keyboard cursors. Use the cursor output as evidence of location. `watch` takes a baseline and samples for the requested interval from 1 to 30 seconds, returning its observations when done. Start the sampler before a single action and make the action while the sampler is active. Use a background shell process if necessary. The sample may miss brief announcements or identical consecutive phrases. Keep baseline and subsequent observations separate. Check the caption panel or audible speech if a phrase stayed the same or if several announcements may have occurred between samples. A last phrase can be a hint or a menu announcement from earlier interaction. Confirm its context before attributing it to the action.
+
+## Deliver a key with AppleScript when needed
+
+If desktop computer use is app-scoped, use [the bundled keyboard helper](../scripts/send-key.applescript) through **System Events**. In **System Settings → Privacy & Security → Accessibility**, confirm the shell host is authorized to post keys. In **Automation**, allow that host to control **System Events** if macOS requests it. A person may need to authorize these changes in macOS. Keep a record of original permissions so they can be restored.
+
+Open the target before invoking this helper. Confirm Control+Option is one of the configured VoiceOver modifiers. Run from the skill directory, or pass the script's absolute path. These examples use Safari's bundle ID and the bundled fixture title.
+
+```sh
+/usr/bin/osascript scripts/send-key.applescript frontmost
+/usr/bin/osascript scripts/send-key.applescript focus com.apple.Safari
+/usr/bin/osascript scripts/send-key.applescript vo-rotor com.apple.Safari "VoiceOver test fixture"
+```
+
+Use `focus` only to establish or recover the foreground app. Check the target window visually after focusing. Each input checks that VoiceOver is running and the expected app is in the foreground. You can include a window title on any action where the active window has a stable title. For commands while a menu is open, verify the menu and use the app guard if the window title changes. Send one command and inspect its result before sending the next.
+
+| Action names | Input |
+| --- | --- |
+| `vo-next`, `vo-previous` | VO-Right, VO-Left |
+| `vo-interact`, `vo-stop-interacting` | VO-Shift-Down, VO-Shift-Up |
+| `vo-to-keyboard` | Move the VoiceOver cursor to keyboard focus |
+| `vo-activate`, `vo-rotor` | VO-Space, VO-U |
+| `left`, `right`, `up`, `down`, `return`, `escape` | Menu and rotor navigation |
+| `tab`, `shift-tab` | Keyboard focus navigation |
+
+Discard setup observations produced by focusing Utility, granting a permission, or bringing the target forward. Recheck the target and collect a new baseline. Use System Settings to restore temporary Accessibility or Automation grants and VoiceOver Utility to restore its AppleScript setting. Keep changes the user explicitly asks to retain.
+
+Apple documents [VoiceOver commands](https://support.apple.com/guide/voiceover/cpvokys01/10/mac/26), [web rotor navigation](https://support.apple.com/guide/voiceover/voiceover-rotor-mchlp2719/10/mac/26), [cursor tracking](https://support.apple.com/guide/voiceover/vo15534/mac), [caption panel settings](https://support.apple.com/guide/voiceover/panels-and-menus-tab-cpvouviscap/mac), [the AppleScript toggle](https://support.apple.com/guide/voiceover/cpvougen/mac), [Automation access](https://support.apple.com/guide/mac-help/mchl108e1718/mac), and [Accessibility access](https://support.apple.com/guide/mac-help/mh43185/mac).

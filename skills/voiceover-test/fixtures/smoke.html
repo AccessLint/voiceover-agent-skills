@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>VoiceOver test fixture</title>
+    <style>
+      body {
+        font: 1rem/1.5 system-ui, sans-serif;
+        margin: 2rem auto;
+        padding: 0 1rem;
+        max-width: 40rem;
+      }
+
+      label {
+        display: block;
+      }
+
+      input, button {
+        font: inherit;
+      }
+
+      :focus-visible {
+        outline: 3px solid #2458a8;
+        outline-offset: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>VoiceOver test fixture</h1>
+      <section aria-labelledby="delivery-heading">
+        <h2 id="delivery-heading">Delivery settings</h2>
+        <form id="delivery-form">
+          <label for="recipient">Recipient name</label>
+          <input id="recipient" name="recipient" type="text" required>
+          <button type="submit">Save delivery</button>
+        </form>
+        <p id="delivery-status" role="status"></p>
+        <button id="open-help" type="button" aria-haspopup="dialog">Open delivery help</button>
+        <dialog id="help" aria-labelledby="help-heading">
+          <h2 id="help-heading">Delivery help</h2>
+          <p>Enter a recipient name and save the delivery settings.</p>
+          <form method="dialog">
+            <button autofocus>Close help</button>
+          </form>
+        </dialog>
+      </section>
+    </main>
+    <script>
+      const form = document.getElementById("delivery-form");
+      const recipient = document.getElementById("recipient");
+      const status = document.getElementById("delivery-status");
+      const openHelp = document.getElementById("open-help");
+      const help = document.getElementById("help");
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        status.textContent = `Delivery saved for ${recipient.value}.`;
+      });
+
+      openHelp.addEventListener("click", () => {
+        help.showModal();
+      });
+    </script>
+  </body>
+</html>

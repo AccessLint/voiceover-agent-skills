@@ -1,0 +1,88 @@
+use framework "Foundation"
+use scripting additions
+
+on run arguments
+    set usageText to "Usage: osascript observe.applescript [status | phrase | cursors | watch SECONDS (1-30)]"
+    if (count of arguments) is 0 then set arguments to {"phrase"}
+    set mode to item 1 of arguments
+
+    if mode is "status" and (count of arguments) is 1 then
+        if my voiceOverIsRunning() then return "on"
+        return "off"
+    end if
+
+    if mode is "phrase" and (count of arguments) is 1 then
+        return my readPhrase()
+    end if
+    if mode is "cursors" and (count of arguments) is 1 then
+        return my readCursors()
+    end if
+
+    if mode is "watch" and (count of arguments) is 2 then
+        set durationText to item 2 of arguments
+        try
+            set duration to durationText as integer
+        on error
+            error usageText
+        end try
+        if duration < 1 or duration > 30 or (duration as text) is not durationText then error usageText
+        return my watchPhrases(duration)
+    end if
+
+    error usageText
+end run
+
+on voiceOverIsRunning()
+    return application id "com.apple.VoiceOver" is running
+end voiceOverIsRunning
+
+on readPhrase()
+    my requireVoiceOver()
+
+    with timeout of 2 seconds
+        tell application id "com.apple.VoiceOver"
+            set spokenText to content of last phrase
+        end tell
+    end timeout
+
+    if spokenText is missing value then return ""
+    return spokenText as text
+end readPhrase
+
+on readCursors()
+    my requireVoiceOver()
+    with timeout of 2 seconds
+        tell application id "com.apple.VoiceOver"
+            set voiceOverItem to text under cursor of vo cursor
+            set keyboardItem to text under cursor of keyboard cursor
+        end tell
+    end timeout
+
+    if voiceOverItem is missing value then set voiceOverItem to ""
+    if keyboardItem is missing value then set keyboardItem to ""
+    return "VoiceOver cursor: " & voiceOverItem & linefeed & "Keyboard cursor: " & keyboardItem
+end readCursors
+
+on requireVoiceOver()
+    if not my voiceOverIsRunning() then error "VoiceOver is off. Turn it on before sampling phrases or cursors."
+end requireVoiceOver
+
+on watchPhrases(duration)
+    set previousSample to my readPhrase()
+    set observations to "baseline: " & previousSample
+    set processInfo to current application's NSProcessInfo's processInfo()
+    set deadline to (processInfo's systemUptime() as real) + duration
+
+    repeat while (processInfo's systemUptime() as real) < deadline
+        delay 0.15
+        set currentSample to my readPhrase()
+        considering case, punctuation, white space and diacriticals
+            if currentSample is not previousSample then
+                set observations to observations & linefeed & "observed: " & currentSample
+            end if
+        end considering
+        set previousSample to currentSample
+    end repeat
+
+    return observations
+end watchPhrases

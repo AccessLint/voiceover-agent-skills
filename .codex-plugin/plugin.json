@@ -1,0 +1,15 @@
+{
+  "name": "voiceover-testing",
+  "version": "0.1.0",
+  "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
+  "keywords": ["accessibility", "voiceover", "screen-reader", "macos", "testing"],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "VoiceOver Testing",
+    "shortDescription": "Test with macOS VoiceOver",
+    "longDescription": "Use desktop computer use to test a user journey with VoiceOver. Inspect the VoiceOver cursor, rotor, and captions, and optionally sample announcements with AppleScript.",
+    "category": "Developer Tools",
+    "capabilities": ["Interactive"],
+    "defaultPrompt": "Run the bundled VoiceOver smoke test in Safari and report what VoiceOver announces."
+  }
+}
