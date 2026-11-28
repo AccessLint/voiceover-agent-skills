@@ -2,7 +2,7 @@
 
 ## Start with desktop computer use
 
-Use the tool's native macOS app or desktop surface for the target window and VoiceOver Utility. An app-targeted or browser automation keypress might reach the window without reaching VoiceOver. Verify a system chord by observing the VoiceOver cursor move or the VoiceOver rotor open. Use ordinary keyboard commands for browser setup. Once the task starts, drive the target with VoiceOver and keyboard actions appropriate to the control.
+In Codex, use native desktop computer use for the target app and VoiceOver Utility. An app-targeted or browser automation keypress might reach the window without reaching VoiceOver. Verify a system chord by observing the VoiceOver cursor move or the VoiceOver rotor open. Use ordinary keyboard commands for browser setup. Once the task starts, drive the target with VoiceOver and keyboard actions appropriate to the control.
 
 - `Command-F5` toggles VoiceOver. Check whether it is currently on before using it. If the desktop tool cannot send that shortcut system-wide, open **System Settings → Accessibility → VoiceOver** and use the switch. Verify the resulting state there or with the `status` command below. A list of app windows may omit VoiceOver even when it is running.
 - Open **VoiceOver Utility** through Spotlight, or use `VO-Fn-F8` with VoiceOver on. Depending on function-key settings, `VO-F8` may work. In **Commands**, confirm the modifier and whether Quick Nav is active. `VO` means the configured VoiceOver modifier. Examples below use Control+Option.
@@ -21,7 +21,9 @@ For web content, try the rotor's **Window Spots** list when available and select
 
 ### Claude Code
 
-Run the skill in an interactive Claude Code session on the test Mac. If the built-in `computer-use` server is available, enable it through `/mcp` and follow Claude Code's macOS and per-app permission prompts. Browser access may be view-only. Verify which commands the session can deliver and use the AppleScript helpers below when the shell host has the required permissions. A test needs both a permitted VoiceOver input path and an observable output channel. [Claude Code computer use](https://code.claude.com/docs/en/computer-use)
+Run the skill from a local Claude Code session on the test Mac. The built-in `computer-use` server requires an eligible interactive session. Team and Enterprise plans and noninteractive `-p` sessions lack that server. On eligible sessions, enable it through `/mcp` and follow Claude Code's macOS and per-app permission prompts. Browser access may be view-only. [Claude Code computer use](https://code.claude.com/docs/en/computer-use)
+
+For a shell-only run, have the person open the fixture in a new Safari tab and start VoiceOver if the session lacks macOS desktop access. Use the bundled AppleScript helpers for input and evidence from the shell on the same Mac. Verify their permissions from inside Claude Code and check the target app and window before sending an input. A CLI authentication error can stop the run before the skill executes. If the CLI reports that its OAuth session expired and could not refresh, sign in again with `/login` and retry the preflight.
 
 ## Verify input and output
 
@@ -74,6 +76,8 @@ Use `focus` only to establish or recover the foreground app. Check the target wi
 | `vo-activate`, `vo-rotor` | VO-Space, VO-U |
 | `left`, `right`, `up`, `down`, `return`, `escape` | Menu and rotor navigation |
 | `tab`, `shift-tab` | Keyboard focus navigation |
+| `type-test-text APP-ID WINDOW-TITLE TEXT` | Enter printable ASCII test data in the focused text field. Confirm its identity first. |
+| `close-test-tab APP-ID WINDOW-TITLE` | Close the test's own tab after confirming its title and that the test created it. |
 
 Discard setup observations produced by focusing Utility, granting a permission, or bringing the target forward. Recheck the target and collect a new baseline. Use System Settings to restore temporary Accessibility or Automation grants and VoiceOver Utility to restore its AppleScript setting. Keep changes the user explicitly asks to retain.
 
