@@ -1,13 +1,18 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "voiceover-testing",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
+  "author": {
+    "name": "AccessLint",
+    "url": "https://accesslint.com"
+  },
   "keywords": ["accessibility", "voiceover", "screen-reader", "macos", "testing"],
   "extensions": {
     "com.openai": {
       "interface": {
         "displayName": "VoiceOver Testing",
+        "developerName": "AccessLint",
         "shortDescription": "Test with macOS VoiceOver",
         "longDescription": "Use desktop computer use to test a user journey with VoiceOver. Inspect the VoiceOver cursor, rotor, and captions, and optionally sample announcements with AppleScript.",
         "category": "Developer Tools",

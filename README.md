@@ -5,8 +5,8 @@ A Codex plugin for task-based testing with macOS VoiceOver. It includes the `voi
 ## Install from GitHub
 
 ```sh
-codex plugin marketplace add AccessLint/voiceover-agent-skills
-codex plugin add voiceover-testing@voiceover-testing-local
+codex plugin marketplace add AccessLint/skills
+codex plugin add voiceover-testing@accesslint
 ```
 
 Select **VoiceOver Testing** in a new Codex chat on the Mac where you want to run the test. [Codex marketplace documentation](https://developers.openai.com/plugins/build/plugins#add-a-marketplace-from-the-cli)
