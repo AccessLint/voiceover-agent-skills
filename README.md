@@ -5,7 +5,7 @@ A Codex plugin for task-based testing with macOS VoiceOver. It includes the `voi
 ## Install from GitHub
 
 ```sh
-codex plugin marketplace add AccessLint/voiceover-testing
+codex plugin marketplace add AccessLint/voiceover-agent-skills
 codex plugin add voiceover-testing@voiceover-testing-local
 ```
 
