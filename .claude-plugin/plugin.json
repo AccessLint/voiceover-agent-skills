@@ -1,7 +1,7 @@
 {
   "name": "voiceover-testing",
   "displayName": "VoiceOver Testing",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
   "author": {
     "name": "AccessLint",

@@ -17,7 +17,7 @@ const codexMetadata = z.object({
 })
 
 const stdio = serveStdio(() => {
-  const server = new McpServer({ name: 'voiceover-testing', version: '0.1.5' }, {
+  const server = new McpServer({ name: 'voiceover-testing', version: '0.1.6' }, {
     instructions: 'Use a developer-selected foreground macOS test window. Use voiceover_start for authorized QA and select the VoiceOver QA Activity by default. Restore the prior Activity and temporary settings before calling voiceover_stop on the same connection. Confirm the current VoiceOver item before activating or typing.',
     supportedProtocolVersions: ['2026-07-28', '2025-11-25', '2025-06-18', '2024-11-05']
   })
