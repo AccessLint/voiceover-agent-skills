@@ -14,6 +14,7 @@ const assets = [
   '.codex-plugin/plugin.json',
   '.codex-plugin/mcp.json',
   '.mcp.json',
+  'LICENSE',
   'hooks/codex.json',
   'skills/voiceover-test/SKILL.md',
   'skills/voiceover-test/fixtures/smoke.html',

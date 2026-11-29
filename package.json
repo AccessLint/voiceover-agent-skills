@@ -2,6 +2,7 @@
   "name": "voiceover-testing",
   "version": "0.1.5",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "engines": {
     "node": ">=22"
