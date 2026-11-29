@@ -7,7 +7,7 @@ import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repository = fileURLToPath(new URL('../', import.meta.url))
-const folder = 'voiceover-testing-preview'
+const folder = 'voiceover-testing'
 const assets = [
   '.agents/plugins/marketplace.json',
   '.claude-plugin/plugin.json',
@@ -45,7 +45,7 @@ async function verifyLauncher(directory, name, rootVariable) {
 }
 
 function instructions(plugin, marketplace) {
-  return `VoiceOver Testing preview
+  return `VoiceOver Testing
 
 Requirements
 An interactive macOS desktop session, Node.js 22 or later, and Codex or Claude
@@ -65,7 +65,7 @@ ${marketplace.interface.displayName}.
 Try in Claude Code
 From the directory containing the downloaded ZIP, run:
 
-    claude --plugin-dir ./voiceover-testing-preview.zip
+    claude --plugin-dir ./voiceover-testing.zip
 
 This loads the plugin for the current session. Invoke /${plugin}:voiceover-test
 or ask Claude Code to run the bundled VoiceOver smoke test in Safari.
@@ -76,12 +76,12 @@ In either host, follow the macOS permission prompts if they appear.
 
 const [destination, ...extraArguments] = process.argv.slice(2)
 if (!destination || extname(destination).toLowerCase() !== '.zip' || extraArguments.length) {
-  console.error('Usage: npm run package:preview -- /absolute/path/voiceover-testing-preview.zip')
+  console.error('Usage: npm run package:preview -- /absolute/path/voiceover-testing.zip')
   process.exit(1)
 }
 
 const output = resolve(destination)
-const scratch = await mkdtemp(join(tmpdir(), 'voiceover-preview-'))
+const scratch = await mkdtemp(join(tmpdir(), 'voiceover-package-'))
 try {
   const pluginRoot = join(scratch, folder)
   for (const asset of assets) {
@@ -112,7 +112,7 @@ try {
 
   await writeFile(join(pluginRoot, 'INSTALL.txt'), instructions(plugin.name, marketplace))
   const entries = [...assets, 'INSTALL.txt'].map(name => `${folder}/${name}`)
-  const archive = join(scratch, 'preview.zip')
+  const archive = join(scratch, 'voiceover-testing.zip')
   execFileSync('/usr/bin/zip', ['-q', '-X', archive, ...entries], { cwd: scratch, stdio: 'inherit' })
   execFileSync('/usr/bin/unzip', ['-tqq', archive], { stdio: 'inherit' })
   const inventory = execFileSync('/usr/bin/unzip', ['-Z1', archive], { encoding: 'utf8' }).trimEnd().split('\n')

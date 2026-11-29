@@ -1,18 +1,24 @@
 ---
 name: voiceover-test
-description: Test or reproduce a screen-reader user journey with macOS VoiceOver in a web browser or native app. Use for navigation, rotor, cursor and keyboard focus, control announcements, dialogs, live regions, and VoiceOver smoke tests or regressions.
+description: Test or reproduce a screen-reader user journey with macOS VoiceOver in a web browser or native app. Use for VoiceOver navigation, announcements, focus, and regressions. Requires the local VoiceOver MCP server.
 ---
 
 # Test with VoiceOver
 
 Exercise the requested task in a foreground app on an unlocked, interactive Mac. Prepare the case before taking foreground focus. When available, use native desktop computer use to set up the test window. Run one VoiceOver test at a time per desktop.
 
+## Require the VoiceOver MCP
+
+Before changing the desktop or opening a test window, confirm the local session exposes `voiceover_status`, `voiceover_start`, `voiceover_stop`, `voiceover_observe`, and `voiceover_act`. Call `voiceover_status` and proceed only if it reports whether VoiceOver is on or off on macOS.
+
+If any tool is missing or the status call fails, report the run as **blocked** and use the [MCP installation and connection checks](references/macos.md#install-the-voiceover-mcp). Resume once the MCP is connected on the test Mac and the status check succeeds.
+
 ## Start the run
 
 1. Identify the target, starting state, task, and observable success condition. For a web test with no browser specified, use the installed Safari. Record the app and macOS versions, VoiceOver language, and relevant settings you can observe. Mark unknown settings as such.
 2. Record the original foreground app, window, and VoiceOver running state. Bring the test window to the foreground. Use the [VoiceOver startup procedure](references/macos.md#start-and-stop-voiceover) to reuse an active session or start VoiceOver when the run authorizes it. Use the configured VoiceOver modifier, written as `VO` (commonly Control+Option or Caps Lock).
 3. Use the current VoiceOver settings by default. If the user opts into QA preferences, follow the [Activity setup, selection, and restoration procedure](references/macos.md#use-a-named-qa-activity). Record the Activity used and verify the evidence channel with its settings before collecting test observations.
-4. When available, use `voiceover_observe` and `voiceover_act` to [observe and act in the verified foreground window](references/macos.md#use-local-voiceover-mcp-tools). Use native desktop interaction, captions, audible speech, or the AppleScript helpers for input or evidence the MCP tools cannot provide.
+4. Use `voiceover_observe` and `voiceover_act` to [test in the verified foreground window](references/macos.md#use-local-voiceover-mcp-tools). Use desktop controls for setup and inputs the MCP cannot send. Supplement the MCP evidence with captions or audible speech when needed.
 5. For a smoke test, follow the [bundled smoke procedure](references/smoke-test.md). For other tests, enter the web content or native group. Use the Window Spots rotor if available, or navigate to the web area and interact with it using `VO-Shift-Down Arrow`. Verify input and output on a predictable heading or control, then collect a fresh baseline for the case.
 
 ## Recover when blocked

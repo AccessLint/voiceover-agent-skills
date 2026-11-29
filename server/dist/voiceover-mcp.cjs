@@ -5994,9 +5994,9 @@ d),u?o(u):p!==0?o(Object.assign(new Error("The macOS helper failed."),{code:p,st
 (0,bw.tmpdir)(),"voiceover-testing-start.lock"),n,384);try{return await k_("/usr/bin/lockf",["-s","-t","0","3"],t,i.fd),
 await e()}finally{await i.close()}}function Vo(e){return{content:[{type:"text",text:JSON.stringify(e)}],structuredContent:e}}var Ew=gw({runScript:$w,startVoiceOver:Sw}),
 {voiceover_status:ww,voiceover_start:kw,voiceover_stop:Iw,voiceover_observe:Rw,voiceover_act:Pw}=Ew,rO=dw(()=>{let e=new Xa(
-{name:"voiceover-testing",version:"0.1.3-preview.1"},{instructions:"Use a developer-selected foreground macOS test windo\
-w. Use voiceover_start for authorized QA and configure Activities in VoiceOver Utility. Restore temporary settings befor\
-e calling voiceover_stop on the same connection. Confirm the current VoiceOver item before activating or typing.",supportedProtocolVersions:[
+{name:"voiceover-testing",version:"0.1.3"},{instructions:"Use a developer-selected foreground macOS test window. Use voi\
+ceover_start for authorized QA and configure Activities in VoiceOver Utility. Restore temporary settings before calling \
+voiceover_stop on the same connection. Confirm the current VoiceOver item before activating or typing.",supportedProtocolVersions:[
 "2026-07-28","2025-11-25","2025-06-18","2024-11-05"]});return e.registerTool("voiceover_status",ww,async(t,n)=>Vo(await ww.
 run(t,{signal:n.mcpReq.signal}))),e.registerTool("voiceover_start",kw,async(t,n)=>{let{signal:i}=n.mcpReq;try{return Vo(
 await zw(()=>kw.run(t,{signal:i}),i))}catch(r){let a=r instanceof Error&&"code"in r&&r.code===75?"Another VoiceOver MCP \

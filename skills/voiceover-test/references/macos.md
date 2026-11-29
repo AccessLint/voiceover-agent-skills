@@ -1,14 +1,38 @@
 # macOS VoiceOver setup and tools
 
-Keep the test app, VoiceOver, and any input or observation helper on the same logged-in macOS desktop. For a blocked run, use the fix that addresses the observed blocker. Record the original value of any setting or permission you change.
+Keep the test app, VoiceOver, and the local MCP server on the same unlocked, logged-in macOS desktop. Record the original value of any setting or permission you change.
 
-[Start and stop VoiceOver](#start-and-stop-voiceover) · [Set up a QA Activity](#use-a-named-qa-activity) · [Use the MCP tools](#use-local-voiceover-mcp-tools) · [Troubleshoot permissions](#diagnose-applescript-permissions)
+[Install the VoiceOver MCP](#install-the-voiceover-mcp) · [Start and stop VoiceOver](#start-and-stop-voiceover) · [Set up a QA Activity](#use-a-named-qa-activity) · [Use the MCP tools](#use-local-voiceover-mcp-tools) · [Troubleshoot permissions](#diagnose-applescript-permissions)
+
+## Install the VoiceOver MCP
+
+Use Node.js 22 or later and run the coding agent locally on the test Mac. The AccessLint catalog installs the skill and bundled MCP server.
+
+For Codex, run the following commands.
+
+```sh
+codex plugin marketplace add AccessLint/skills
+codex plugin add voiceover-testing@accesslint
+```
+
+If the catalog is already registered, run `codex plugin marketplace upgrade accesslint` before installing. Open a new local Codex chat and select **VoiceOver Testing** from **AccessLint**.
+
+For Claude Code, run the following commands.
+
+```sh
+claude plugin marketplace add AccessLint/skills
+claude plugin install voiceover-testing@accesslint
+```
+
+To update an existing installation, run `claude plugin marketplace update accesslint`, then `claude plugin update voiceover-testing@accesslint`. Open a new local session and invoke `/voiceover-testing:voiceover-test` or ask for the Safari smoke test.
+
+Before doing QA, confirm that the session exposes `voiceover_status`, `voiceover_start`, `voiceover_stop`, `voiceover_observe`, and `voiceover_act`. Call `voiceover_status` and require `platform: darwin` and a boolean `voiceOverRunning`. The check works with VoiceOver off and leaves its state alone. If a tool is missing or the status call fails, report the run as **blocked** and address the connection or startup error. Recheck from the local session before starting QA.
 
 ## Start and stop VoiceOver
 
-1. Use `voiceover_status` when available to read the running state. Reuse VoiceOver if it is already running. If it is off and the requested run authorizes startup, call `voiceover_start` through the connected local MCP server. The server starts VoiceOver through macOS's bundled `VoiceOverStarter` and tracks the process it started. Confirm VoiceOver is running and the expected test window is still in front.
-2. If another MCP connection is starting VoiceOver, wait for startup to settle. If MCP startup is unavailable or blocked, check the running state again before trying the native fallback. Use `Command-F5` or **System Settings → Accessibility → VoiceOver** if the run authorizes startup. For a manual connection, have the person at the test Mac start VoiceOver and confirm the state. Record how it started so cleanup uses the appropriate route.
-3. Restore the prior Activity and temporary settings before stopping VoiceOver. If the MCP server started it for the run, call `voiceover_stop` on that same connection. The server verifies the owned process before sending `Command-F5` through System Events, and attempts the same cleanup when its standard input closes or it receives `SIGTERM`. For native startup, use the native controls to stop a session the run started and can still identify. Leave any pre-existing or replaced session running, confirm the resulting state, and report any cleanup that could not be verified.
+1. Use `voiceover_status` to read the running state. Reuse VoiceOver if it is already running. If it is off and the requested run authorizes startup, call `voiceover_start`. The server uses macOS's bundled `VoiceOverStarter` and tracks the process it started. Confirm VoiceOver is running and the expected test window is in front.
+2. If another MCP connection is starting VoiceOver, wait for startup to settle and check `voiceover_status` again. For other startup failures, address the reported blocker before continuing.
+3. Restore the prior Activity and temporary settings while VoiceOver is still running. If the run received `outcome: started`, call `voiceover_stop` on the same connection. The server verifies the process it owns before sending `Command-F5` through System Events, and attempts the same cleanup when its standard input closes or it receives `SIGTERM`. Check the resulting state through `voiceover_status` and report any cleanup that could not be verified.
 
 ## Use a named QA Activity
 
@@ -28,27 +52,27 @@ For manual selection, use the following sequence.
 
 ## Use local VoiceOver MCP tools
 
-Use the connected VoiceOver MCP tools when available. The server’s Node.js process runs on the Mac and in the logged-in session where the test runs. Use desktop interaction to select the Activity and bring the intended window forward. The MCP keyboard helper sends VoiceOver chords with Control+Option. If the test Mac uses Caps Lock only, use a desktop input tool that can send the configured modifier.
+Use desktop interaction to select an Activity and bring the intended window forward. During QA, use MCP for supported inputs and for observations. Use desktop controls for commands the MCP cannot send and for supplementary evidence such as captions. The MCP keyboard helper sends VoiceOver chords with Control+Option. If the test Mac uses Caps Lock only, use desktop input for the affected chords.
 
-1. Call `voiceover_status` to check VoiceOver and the tool environment. Confirm the exact target app and window. For `voiceover_observe` and `voiceover_act`, use a target with `bundleId` and `windowTitle`, and include `processId` when the app instance has been verified. Use the tool’s exposed schema for the call.
+1. Confirm the exact target app and window. For `voiceover_observe` and `voiceover_act`, use a target with `bundleId` and `windowTitle`, and include `processId` when the app instance has been verified. Use the tool’s exposed schema for the call.
 2. Call `voiceover_observe` to establish the target and baseline. For one test action, call `voiceover_act` with the same target and one supported action, such as `vo-next`, `vo-activate`, or `tab`. The server uses the bundled AppleScript helper to send the action and checks the target before delivery and around observation. Read the cursor and phrase observations before sending another command. The phrase is sampled from desktop-wide VoiceOver output and may be stale or unrelated. If an expected navigation changes the title, verify the new window or tab before using it as the next target.
-3. For `outcome: observed`, compare the observations with the case’s expected behavior. For `outcome: interrupted` or `outcome: blocked`, read the reason and the available delivery evidence. If delivery is uncertain, re-observe the target and establish a known state before retrying. Use the desktop or AppleScript fallback for the missing input or evidence channel when the case can continue safely. Check its actual permission host if setup is blocked.
+3. For `outcome: observed`, compare the observations with the case’s expected behavior. For `outcome: interrupted` or `outcome: blocked`, read the reason and the available delivery evidence. If delivery is uncertain, re-observe the target and establish a known state before retrying. If the MCP becomes unusable, mark the case **blocked** and recover the connection or reported capability before continuing.
 
 ## Verify input and output
 
 | What you see | What to check |
 | --- | --- |
-| Native desktop computer use is unavailable | If the shell runs on the test Mac, have the user bring the target forward if needed and use the [keyboard helper](#deliver-a-key-with-applescript-when-needed). If neither the desktop tool nor the shell can reach the Mac, resume from a local session. |
-| `Command-F5` leaves VoiceOver off | Turn it on in **System Settings → Accessibility → VoiceOver** if the run authorizes startup. Verify the switch or use the helper's `status` command. Dismiss any VoiceOver startup dialog. |
-| The target responds to ordinary keys but the VoiceOver rotor or cursor does not respond | Confirm the foreground app and check the configured modifier in [VoiceOver Utility](#check-voiceover-utility). If the desktop tool is app-scoped, use the [keyboard helper](#deliver-a-key-with-applescript-when-needed) from the same Mac. Verify one system-wide chord. |
+| Native desktop computer use is unavailable | Have the user bring the target window forward and handle any required Activity or permission UI. Continue with the local MCP tools. |
+| VoiceOver stays off after `voiceover_start` | Check the result and call `voiceover_status`. If startup is blocked, resolve the reported error. Dismiss any VoiceOver startup dialog before starting the case. |
+| The target responds to ordinary keys but the VoiceOver rotor or cursor does not respond | Confirm the foreground app, check the configured modifier in [VoiceOver Utility](#check-voiceover-utility), and verify one chord. |
 | VoiceOver still speaks items from the previous window | Focus a known item in the target with the keyboard, then press `VO-Shift-Fn-F4` or `VO-Shift-F4` to move the VoiceOver cursor there. Confirm both locations before resuming. |
-| VoiceOver output is unavailable | If audible speech or an existing capture channel is unavailable, use [VoiceOver Utility](#check-voiceover-utility) to show captions and capture them with a desktop-wide view. If that is unavailable, use [the phrase helper](#read-voiceover-phrases-with-applescript). |
-| An AppleScript helper reports an Automation error (`-1743` or `-1744`), System Events denies assistive access during key delivery (`-1719`), or VoiceOver reports that scripting is disabled | Run the [permission preflight](#diagnose-applescript-permissions). |
-| The phrase helper times out or cannot get the last phrase | Check for a pending authorization dialog from VoiceOver Utility. If authorization is blocking the helper, run the [permission preflight](#diagnose-applescript-permissions). Otherwise, check that VoiceOver is on, focus the target, generate a known announcement, and retry `phrase`. If the helper still fails, restart VoiceOver when doing so will avoid interrupting the user. |
+| An MCP sample misses a brief announcement or repeats the last phrase | Supplement the sample with speech or [captions](#check-voiceover-utility). Distinguish live announcements from an unchanged last phrase. |
+| An MCP result reports an Automation error (`-1743` or `-1744`), System Events denies assistive access during key delivery (`-1719`), or VoiceOver reports that scripting is disabled | Run the [permission preflight](#diagnose-applescript-permissions). |
+| `voiceover_observe` times out or cannot get the last phrase | Check for a pending authorization dialog from VoiceOver Utility. If authorization is blocking the tool, run the [permission preflight](#diagnose-applescript-permissions). Otherwise, check that VoiceOver is on, focus the target, generate a known announcement, and retry `voiceover_observe`. |
 
 ## Diagnose AppleScript permissions
 
-Run the [permission preflight](../scripts/preflight-permissions.js) only when an AppleScript permission issue blocks input or evidence collection. Use the same local shell that ran the blocked helper. From the skill directory, run:
+Run the read-only [permission preflight](../scripts/preflight-permissions.js) when an AppleScript permission issue blocks MCP input or observation. Use a local shell on the test Mac. Where possible, use the same host app that runs the MCP server, since macOS can attribute permissions differently to different apps. From the skill directory, run the following command.
 
 ```sh
 /usr/bin/osascript -l JavaScript scripts/preflight-permissions.js
@@ -56,12 +80,12 @@ Run the [permission preflight](../scripts/preflight-permissions.js) only when an
 
 The script reports Accessibility trust and per-app Automation status as JSON without prompting or launching either app. Read the result for the route that failed. For keyboard input, check `accessibilityTrusted` and `systemEvents`. For phrase or cursor sampling, check `voiceOver`.
 
-- If `accessibilityTrusted` is `false` and keyboard delivery is blocked, check **Privacy & Security → Accessibility** for the shell host. The desktop computer-use service can have a separate entry.
-- If the relevant Automation result is `-1743` (denied) or `-1744` (consent required), check **Privacy & Security → Automation** for the shell host and the affected app. Use the actual helper's macOS permission prompt if the user needs to grant access.
+- If `accessibilityTrusted` is `false` and keyboard delivery is blocked, check **Privacy & Security → Accessibility** for the MCP host. The desktop computer-use service can have a separate entry.
+- If the relevant Automation result is `-1743` (denied) or `-1744` (consent required), check **Privacy & Security → Automation** for the MCP host and the affected app. Use the macOS permission prompt from the actual MCP call if the user needs to grant access.
 - If the relevant result is `-600`, the target app is stopped and its Automation status is unknown. Resume diagnosis when that app is running for the test.
 - If VoiceOver Automation reports `0` and phrase or cursor sampling is blocked, check **VoiceOver Utility → General → Allow VoiceOver to be controlled with AppleScript**. The preflight checks macOS permissions. The Utility setting and actual helper behavior are verified separately.
 
-After addressing the blocker, verify the actual helper on a predictable item before resuming the test.
+After addressing the blocker, verify the actual MCP call on a predictable item before resuming the test.
 
 ## Check VoiceOver Utility
 
@@ -81,54 +105,8 @@ voiceover_fixture_dir=$(mktemp -d -t voiceover-smoke) &&
 
 Use the printed port and check that `http://127.0.0.1:<port>/smoke.html` returns HTTP 200 before opening it in Safari. Stop the server and remove the temporary fixture copy when the test ends.
 
-## Claude Code
-
-If desktop computer use is unavailable in Claude Code, check whether the local session is eligible for its built-in `computer-use` server. Team and Enterprise plans and noninteractive `-p` sessions lack that server. On eligible sessions, enable it through `/mcp` and follow Claude Code's macOS and per-app permission prompts. Browser access may be view-only. [Claude Code computer use](https://code.claude.com/docs/en/computer-use)
-
-For a shell-only run, have the person bring the target forward if needed. Use the [VoiceOver startup procedure](#start-and-stop-voiceover) and the AppleScript helpers below for missing input or evidence. Verify their permissions from inside Claude Code and check the target app and window before sending an input. If the CLI reports that its OAuth session expired and could not refresh, sign in again with `/login` and retry the blocked action.
-
-## Read VoiceOver phrases with AppleScript
-
-Run the helper in a local shell on the test desktop and keep the target in front. If permissions block sampling, follow the [permission preflight](#diagnose-applescript-permissions). VoiceOver Utility may request local authentication when enabling scripting. If access is unavailable or declined, use captions or audible speech if possible.
-
-Run the relevant command from the skill directory or use the script's absolute path.
-
-```sh
-/usr/bin/osascript scripts/observe.applescript status
-/usr/bin/osascript scripts/observe.applescript phrase
-/usr/bin/osascript scripts/observe.applescript cursors
-/usr/bin/osascript scripts/observe.applescript watch 8
-```
-
-`status` checks whether VoiceOver is running without starting it. `phrase` reads the most recent phrase. `cursors` reads the items at the VoiceOver and keyboard cursors. Use the cursor output as evidence of location. `watch` takes a baseline and samples for the requested interval from 1 to 30 seconds, returning its observations when done. Start the sampler before a single action and make the action while the sampler is active. Use a background shell process if necessary. The sample may miss brief announcements or identical consecutive phrases. Keep baseline and subsequent observations separate. Check the caption panel or audible speech if a phrase stayed the same or if several announcements may have occurred between samples. A last phrase can be a hint or a menu announcement from earlier interaction. Confirm its context before attributing it to the action.
-
-## Deliver a key with AppleScript when needed
-
-If desktop computer use is app-scoped, use [the bundled keyboard helper](../scripts/send-key.applescript) through **System Events**. If permissions block key delivery, follow the [permission preflight](#diagnose-applescript-permissions).
-
-Open the target before invoking this helper. Confirm Control+Option is one of the configured VoiceOver modifiers. Run from the skill directory, or pass the script's absolute path. These examples use Safari's bundle ID and the bundled fixture title.
-
-```sh
-/usr/bin/osascript scripts/send-key.applescript frontmost
-/usr/bin/osascript scripts/send-key.applescript focus com.apple.Safari
-/usr/bin/osascript scripts/send-key.applescript vo-rotor com.apple.Safari "VoiceOver test fixture"
-```
-
-Use `focus` only to establish or recover the foreground app. Check the target window visually after focusing. Each input checks that VoiceOver is running and the expected app is in the foreground. You can include a window title on any action where the active window has a stable title. For commands while a menu is open, verify the menu and use the app guard if the window title changes. Send one command and inspect its result before sending the next.
-
-| Action names | Input |
-| --- | --- |
-| `vo-next`, `vo-previous` | VO-Right, VO-Left |
-| `vo-interact`, `vo-stop-interacting` | VO-Shift-Down, VO-Shift-Up |
-| `vo-to-keyboard` | Move the VoiceOver cursor to keyboard focus |
-| `vo-activate`, `vo-rotor` | VO-Space, VO-U |
-| `left`, `right`, `up`, `down`, `return`, `escape` | Menu and rotor navigation |
-| `tab`, `shift-tab` | Keyboard focus navigation |
-| `type-test-text APP-ID WINDOW-TITLE TEXT` | Enter printable ASCII test data in the focused text field. Confirm its identity first. |
-| `close-test-tab APP-ID WINDOW-TITLE` | Close the test's own tab after confirming its title and that the test created it. |
-
 ## Resume the test
 
-Return to the target window. Confirm a working input and evidence channel on a predictable item, discard observations from setup, and collect a fresh baseline for the interrupted step. At the end, restore temporary Accessibility or Automation grants in System Settings and the AppleScript setting in VoiceOver Utility, keeping any changes the user explicitly asks to retain.
+Return to the target window. Confirm working MCP input and observation on a predictable item, discard observations from setup, and collect a fresh baseline for the interrupted step. At the end, restore temporary Accessibility or Automation grants in System Settings and the AppleScript setting in VoiceOver Utility, keeping any changes the user explicitly asks to retain.
 
 Apple documents [VoiceOver commands](https://support.apple.com/guide/voiceover/cpvokys01/10/mac/26), [web rotor navigation](https://support.apple.com/guide/voiceover/voiceover-rotor-mchlp2719/10/mac/26), [cursor tracking](https://support.apple.com/guide/voiceover/vo15534/mac), [caption panel settings](https://support.apple.com/guide/voiceover/panels-and-menus-tab-cpvouviscap/mac), [the AppleScript toggle](https://support.apple.com/guide/voiceover/cpvougen/mac), [Automation access](https://support.apple.com/guide/mac-help/mchl108e1718/mac), and [Accessibility access](https://support.apple.com/guide/mac-help/mh43185/mac).

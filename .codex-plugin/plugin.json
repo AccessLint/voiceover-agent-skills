@@ -1,6 +1,6 @@
 {
   "name": "voiceover-testing",
-  "version": "0.1.3-preview.1",
+  "version": "0.1.3",
   "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
   "author": {
     "name": "AccessLint",
@@ -13,7 +13,7 @@
     "displayName": "VoiceOver Testing",
     "developerName": "Cameron Cundiff",
     "shortDescription": "Test with macOS VoiceOver",
-    "longDescription": "Test a user journey with VoiceOver on an interactive Mac. Sample announcements and send VoiceOver commands after checking that the test window is in front.",
+    "longDescription": "Test a user journey with VoiceOver on an interactive Mac. Sample announcements and send VoiceOver commands.",
     "category": "Developer Tools",
     "capabilities": ["Interactive"],
     "defaultPrompt": "Run the bundled VoiceOver smoke test in Safari with my current settings. Tell me whether the rotor jump worked, what VoiceOver announced after saving, and where keyboard focus landed after closing Help."
