@@ -20,10 +20,6 @@ claude plugin marketplace add AccessLint/skills
 claude plugin install voiceover-testing@accesslint
 ```
 
-### Release ZIP
-
-The release ZIP contains the skill, AppleScript helpers, and prebuilt MCP server. For Codex, extract it and follow `INSTALL.txt`. For Claude Code, run `claude --plugin-dir ./voiceover-testing.zip` from the download folder to load the plugin for that session. [Download from GitHub Releases](https://github.com/AccessLint/voiceover-agent-skills/releases)
-
 ## First-launch setup
 
 On the Mac you want to test, open a new Codex chat, select **VoiceOver Testing** from **AccessLint**, and send the suggested Safari smoke-test prompt.
@@ -39,9 +35,8 @@ In Codex, select **Review hooks** in the composer or open **Settings → Hooks**
 ## Repository layout
 
 - `skills/voiceover-test/` contains the workflow, smoke fixture, and macOS helpers. [VoiceOver testing skill](skills/voiceover-test/SKILL.md)
-- `server/` contains the TypeScript MCP server and its tests. `server/dist/` holds the runtime included in the release ZIP. [MCP server source](server/voiceover-mcp.ts)
+- `server/` contains the TypeScript MCP server and its tests. `server/dist/` holds the runtime bundled with the plugin. [MCP server source](server/voiceover-mcp.ts)
 - `.codex-plugin/` defines the Codex plugin and references the local server and bundled Interrupt hook. `.claude-plugin/` and `.mcp.json` define the Claude Code plugin and its server launcher. `.agents/plugins/marketplace.json` defines the local Codex marketplace entry. [Codex hook packaging](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
-- `scripts/package-preview.mjs` assembles the ZIP and writes its `INSTALL.txt`. [ZIP packager](scripts/package-preview.mjs)
 
 ## Development
 
@@ -51,12 +46,6 @@ Run these commands from the repository root to install development dependencies,
 npm ci
 npm run check
 npm test
-```
-
-Build a ZIP to share with testers.
-
-```sh
-npm run package:preview -- /absolute/path/voiceover-testing.zip
 ```
 
 To install the working tree in Codex, run the following commands from the repository root.
