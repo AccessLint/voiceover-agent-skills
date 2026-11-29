@@ -1,0 +1,11 @@
+docs/
+
+# macOS Finder metadata
+.DS_Store
+
+# Local Claude Code settings
+/.claude/settings.local.json
+
+# Node.js dependencies and test coverage
+node_modules/
+/coverage/
