@@ -30,6 +30,8 @@ On the Mac you want to test, open a new Codex chat, select **VoiceOver Testing**
 
 The agent checks the MCP connection and uses the **VoiceOver QA** Activity by default. The Activity shows captions, mutes speech, hides the cursor outline, and keeps VoiceOver navigation independent of keyboard focus. The agent verifies the Activity is active and the MCP can capture evidence, then restores the prior Activity after the test. [Activity setup](skills/voiceover-test/references/macos.md#use-a-named-qa-activity) · [VoiceOver setup and permissions](skills/voiceover-test/references/macos.md)
 
+In Codex, select **Review hooks** in the composer or open **Settings → Hooks**, then approve the plugin’s **Interrupt** hook. Clicking **Stop** in a test turn then queues cleanup for the VoiceOver instance that turn started. [Codex hook review](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
+
 ## Try it on your site
 
 > Test the checkout form at the provided staging URL with VoiceOver in Safari. Start with an empty form, exercise validation with test data, and report the commands, announcements, and focus changes.
@@ -38,7 +40,7 @@ The agent checks the MCP connection and uses the **VoiceOver QA** Activity by de
 
 - `skills/voiceover-test/` contains the workflow, smoke fixture, and macOS helpers. [VoiceOver testing skill](skills/voiceover-test/SKILL.md)
 - `server/` contains the TypeScript MCP server and its tests. `server/dist/` holds the runtime included in the release ZIP. [MCP server source](server/voiceover-mcp.ts)
-- The root `plugin.json` and `mcp.json` define the portable plugin and its local server. The `.codex-plugin/` and `.claude-plugin/` manifests provide compatibility with those hosts. `.agents/plugins/marketplace.json` defines the local Codex marketplace entry. [OpenAI's packaging guide](https://developers.openai.com/plugins/build/plugins#plugin-structure)
+- `.codex-plugin/` defines the Codex plugin and references the local server and bundled Interrupt hook. `.claude-plugin/` and `.mcp.json` define the Claude Code plugin and its server launcher. `.agents/plugins/marketplace.json` defines the local Codex marketplace entry. [Codex hook packaging](https://learn.chatgpt.com/docs/hooks#plugin-bundled-hooks)
 - `scripts/package-preview.mjs` assembles the ZIP and writes its `INSTALL.txt`. [ZIP packager](scripts/package-preview.mjs)
 
 ## Development

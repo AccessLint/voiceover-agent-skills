@@ -257,6 +257,7 @@ test('an action cannot reach the desktop while another observation is in progres
 
 const startedInstance = '123:original'
 const replacementInstance = '124:replacement'
+const owningTurn = { sessionId: 'session-1', turnId: 'turn-1' }
 
 function mockLifecycle(initialInstance = '') {
   const desktop: {
@@ -400,5 +401,59 @@ test('cleanup waits for a launch in progress and restores the original off state
   assert.equal((await starting).outcome, 'started')
   await cleaning
   assert.equal(desktop.instance, '')
+  assert.deepEqual(desktop.quitTokens, [startedInstance])
+})
+
+test('Interrupt checks both turn IDs and allows a later run on the same connection', async () => {
+  const { desktop, tools } = mockLifecycle()
+  await tools.voiceover_start.run({}, { ...options, turn: owningTurn })
+  assert.equal(tools.interrupt({ ...owningTurn, sessionId: 'session-2' }), undefined)
+  assert.equal(tools.interrupt({ ...owningTurn, turnId: 'turn-2' }), undefined)
+  assert.equal(desktop.instance, startedInstance)
+  const cleaning = tools.interrupt(owningTurn)
+  assert.ok(cleaning)
+  assert.equal(tools.interrupt(owningTurn), undefined)
+  assert.equal((await cleaning).outcome, 'stopped')
+  assert.deepEqual(desktop.quitTokens, [startedInstance])
+  assert.equal((await tools.voiceover_start.run({}, { ...options, turn: { ...owningTurn, turnId: 'turn-2' } })).outcome, 'started')
+  await tools.cleanup()
+})
+
+test('Interrupt preserves pre-existing and replacement VoiceOver instances', async () => {
+  const existing = mockLifecycle(replacementInstance)
+  await existing.tools.voiceover_start.run({}, { ...options, turn: owningTurn })
+  assert.equal(existing.tools.interrupt(owningTurn), undefined)
+  assert.equal(existing.desktop.instance, replacementInstance)
+
+  const replaced = mockLifecycle()
+  await replaced.tools.voiceover_start.run({}, { ...options, turn: owningTurn })
+  replaced.desktop.instance = replacementInstance
+  assert.equal((await replaced.tools.interrupt(owningTurn))?.outcome, 'not-owned')
+  assert.equal(replaced.desktop.instance, replacementInstance)
+  assert.deepEqual(replaced.desktop.quitTokens, [])
+})
+
+test('Interrupt queues cleanup during a cancelled launch and shares it with transport cleanup', async () => {
+  const { desktop, tools } = mockLifecycle()
+  const launchEntered = Promise.withResolvers<void>()
+  const completeLaunch = Promise.withResolvers<void>()
+  const controller = new AbortController()
+  desktop.start = async () => {
+    launchEntered.resolve()
+    await completeLaunch.promise
+    desktop.instance = startedInstance
+  }
+
+  const starting = tools.voiceover_start.run({}, { signal: controller.signal, turn: owningTurn })
+  await launchEntered.promise
+  controller.abort()
+  const cleaning = tools.interrupt(owningTurn)
+  assert.ok(cleaning)
+  assert.deepEqual(desktop.quitTokens, [])
+  const disconnecting = tools.cleanup()
+  completeLaunch.resolve()
+  assert.equal((await starting).outcome, 'started')
+  assert.equal((await cleaning).outcome, 'stopped')
+  await disconnecting
   assert.deepEqual(desktop.quitTokens, [startedInstance])
 })

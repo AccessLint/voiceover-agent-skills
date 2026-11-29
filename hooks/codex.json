@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "voiceover",
+            "tool": "voiceover_interrupt_cleanup",
+            "input": { "session_id": "${session_id}", "turn_id": "${turn_id}" },
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

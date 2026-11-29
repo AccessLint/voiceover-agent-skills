@@ -49,6 +49,7 @@ type Target = z.infer<typeof targetSchema>
 type VerifiedTarget = Target & { processId: number }
 type Observation = z.infer<typeof sampleSchema> & { timeMs: number }
 type Options = { signal?: AbortSignal }
+export type TurnIdentity = { sessionId: string; turnId: string }
 export type RunScript = (
   script: typeof inputScript | typeof observationScript,
   args: string[],
@@ -96,11 +97,14 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
 }) {
   let active: Promise<unknown> | undefined
   let cleanupTask: Promise<LifecycleResult> | undefined
-  let ownedInstance = ''
+  let interruptCleanup: Promise<LifecycleResult> | undefined
+  let startingTurn: TurnIdentity | undefined
+  let owned: { instance: string; turn?: TurnIdentity } | undefined
 
   async function withTarget<T>(operation: () => Promise<T>, blocked: (message: string) => T): Promise<T> {
     if (platform !== 'darwin') return blocked('Use an interactive macOS desktop.')
     if (cleanupTask) return blocked('The VoiceOver MCP is shutting down.')
+    if (interruptCleanup) return blocked('The interrupted VoiceOver run is cleaning up.')
     if (active) return blocked('Another VoiceOver tool is using this desktop.')
 
     const task = Promise.resolve().then(operation)
@@ -118,7 +122,7 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
 
   async function readInstance(options?: Options) {
     const instance = await runScript(observationScript, ['instance'], options)
-    if (instance !== ownedInstance) ownedInstance = ''
+    if (instance !== owned?.instance) owned = undefined
     return instance
   }
 
@@ -142,13 +146,13 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
   async function stopVoiceOver(options?: Options): Promise<LifecycleResult> {
     try {
       const current = await readInstance(options)
-      if (!ownedInstance) return { outcome: 'not-owned', voiceOverRunning: Boolean(current) && await readStatus(options) }
+      if (!owned) return { outcome: 'not-owned', voiceOverRunning: Boolean(current) && await readStatus(options) }
       options?.signal?.throwIfAborted()
 
       // The helper checks the same instance again before turning VoiceOver off.
-      const outcome = await runScript(observationScript, ['quit', ownedInstance])
+      const outcome = await runScript(observationScript, ['quit', owned.instance])
       if (outcome === 'changed') {
-        ownedInstance = ''
+        owned = undefined
         return { outcome: 'not-owned', voiceOverRunning: await readStatus() }
       }
       if (outcome !== 'stopped') throw new Error('The VoiceOver quit result could not be verified.')
@@ -156,7 +160,7 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
         if (!(await readStatus())) return false
         if (await readInstance() !== current) return true
       }, shutdownTimeoutMs)
-      ownedInstance = ''
+      owned = undefined
       return { outcome: 'stopped', voiceOverRunning }
     } catch (error) {
       return lifecycleBlocked(describeError(error))
@@ -185,9 +189,22 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
 
   return {
     cleanup() {
-      cleanupTask ??= Promise.resolve(active).catch(() => {}).then(() =>
-        ownedInstance ? stopVoiceOver() : { outcome: 'not-owned' })
+      cleanupTask ??= Promise.resolve(interruptCleanup ?? active).catch(() => {}).then(() =>
+        owned ? stopVoiceOver() : { outcome: 'not-owned' })
       return cleanupTask
+    },
+
+    interrupt(turn: TurnIdentity) {
+      const matches = (candidate?: TurnIdentity) =>
+        candidate?.sessionId === turn.sessionId && candidate.turnId === turn.turnId
+      if (cleanupTask || interruptCleanup || !(matches(startingTurn) || matches(owned?.turn))) return
+
+      // Drain the cancelled request before touching the owned instance. A launch
+      // already dispatched can finish recording ownership after cancellation.
+      interruptCleanup = Promise.resolve(active).catch(() => {}).then((): Promise<LifecycleResult> | LifecycleResult =>
+        matches(owned?.turn) ? stopVoiceOver() : { outcome: 'not-owned' }
+      ).finally(() => { interruptCleanup = undefined })
+      return interruptCleanup
     },
 
     voiceover_status: {
@@ -208,8 +225,9 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
       description: 'Start VoiceOver through the macOS VoiceOverStarter without opening System Settings. Use only for a developer-authorized QA run. Leave a running VoiceOver session in place.',
       inputSchema: statusInput,
       annotations: { idempotentHint: true, destructiveHint: false, openWorldHint: false },
-      run(_args: z.infer<typeof statusInput>, options?: Options): Promise<LifecycleResult> {
+      run(_args: z.infer<typeof statusInput>, options?: Options & { turn?: TurnIdentity }): Promise<LifecycleResult> {
         return withTarget(async (): Promise<LifecycleResult> => {
+          startingTurn = options?.turn
           try {
             const current = await readInstance(options)
             if (current) {
@@ -220,13 +238,16 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
 
             // Finish recording ownership after dispatch even if the client disconnects.
             await startVoiceOver()
-            ownedInstance = await waitForState(async () => {
+            const instance = await waitForState(async () => {
               const instance = await readInstance()
               if (instance && await readStatus()) return instance
             }, startupTimeoutMs)
+            owned = { instance, turn: options?.turn }
             return { outcome: 'started', voiceOverRunning: true }
           } catch (error) {
             return lifecycleBlocked(describeError(error))
+          } finally {
+            startingTurn = undefined
           }
         }, lifecycleBlocked)
       }

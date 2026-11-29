@@ -1,6 +1,6 @@
 {
   "name": "voiceover-testing",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Run task-based accessibility tests with VoiceOver in a local macOS desktop session.",
   "author": {
     "name": "AccessLint",
@@ -9,9 +9,11 @@
   "repository": "https://github.com/AccessLint/voiceover-agent-skills",
   "keywords": ["accessibility", "voiceover", "screen-reader", "macos", "testing"],
   "skills": "./skills/",
+  "mcpServers": "./.codex-plugin/mcp.json",
+  "hooks": "./hooks/codex.json",
   "interface": {
     "displayName": "VoiceOver Testing",
-    "developerName": "Cameron Cundiff",
+    "developerName": "AccessLint",
     "shortDescription": "Test with macOS VoiceOver",
     "longDescription": "Test a user journey with VoiceOver on an interactive Mac. Sample announcements and send VoiceOver commands.",
     "category": "Developer Tools",

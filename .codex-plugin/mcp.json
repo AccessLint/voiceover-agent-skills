@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "voiceover": {
+      "type": "stdio",
+      "command": "node",
+      "cwd": ".",
+      "args": ["server/dist/voiceover-mcp.cjs"]
+    }
+  }
+}

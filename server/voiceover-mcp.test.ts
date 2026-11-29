@@ -71,10 +71,15 @@ test('stdio MCP supports initialization, tool discovery, and a read-only status 
   const { tools } = await request('tools/list')
   assert.ok(Array.isArray(tools))
   assert.deepEqual(tools.map(({ name }) => name).sort(), [
-    'voiceover_act', 'voiceover_observe', 'voiceover_start', 'voiceover_status', 'voiceover_stop',
+    'voiceover_act', 'voiceover_interrupt_cleanup', 'voiceover_observe', 'voiceover_start', 'voiceover_status', 'voiceover_stop',
   ])
   for (const tool of tools) assert.equal(tool.inputSchema.type, 'object')
   assert.equal(tools.find(({ name }) => name === 'voiceover_act')?.inputSchema.properties.expectedPhrase.type, 'string')
+
+  const interrupt = await request('tools/call', { name: 'voiceover_interrupt_cleanup', arguments: {
+    session_id: 'unowned-session', turn_id: 'unowned-turn',
+  } })
+  assert.deepEqual(interrupt.content, [])
 
   const result = await request('tools/call', { name: 'voiceover_status', arguments: {} })
   assert.ok(result.structuredContent && typeof result.structuredContent === 'object')
