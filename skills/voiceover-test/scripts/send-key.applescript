@@ -101,8 +101,9 @@ on verifyTarget(activeProcess, expectedBundleID, expectedWindow, expectedPID)
             if expectedWindow is "" or expectedWindow is missing value then
                 error "Give the confirmed test window title." number -27001
             end if
+            set windowTitles to get name of every window of activeProcess
             set matches to 0
-            repeat with candidateTitle in (name of every window of activeProcess)
+            repeat with candidateTitle in windowTitles
                 considering case
                     if contents of candidateTitle is expectedWindow then set matches to matches + 1
                 end considering
