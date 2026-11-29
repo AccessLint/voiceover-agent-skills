@@ -1,14 +1,23 @@
 use framework "Foundation"
+use framework "AppKit"
 use scripting additions
 
 on run arguments
-    set usageText to "Usage: osascript observe.applescript [status | phrase | cursors | sample | watch SECONDS (1-30)]"
+    set usageText to "Usage: osascript observe.applescript [status | instance | quit INSTANCE | phrase | cursors | sample | watch SECONDS (1-30)]"
     if (count of arguments) is 0 then set arguments to {"phrase"}
     set mode to item 1 of arguments
 
     if mode is "status" and (count of arguments) is 1 then
-        if my voiceOverIsRunning() then return "on"
+        if my voiceOverIsRunning() and my voiceOverIsEnabled() then return "on"
         return "off"
+    end if
+    if mode is "instance" and (count of arguments) is 1 then
+        set voiceOverApp to my runningVoiceOver()
+        if voiceOverApp is missing value then return ""
+        return my instanceToken(voiceOverApp)
+    end if
+    if mode is "quit" and (count of arguments) is 2 then
+        return my turnVoiceOverOff(item 2 of arguments)
     end if
 
     if mode is "phrase" and (count of arguments) is 1 then
@@ -38,6 +47,58 @@ end run
 on voiceOverIsRunning()
     return application id "com.apple.VoiceOver" is running
 end voiceOverIsRunning
+
+on voiceOverIsEnabled()
+    set workspace to current application's NSWorkspace's sharedWorkspace()
+    return workspace's isVoiceOverEnabled() as boolean
+end voiceOverIsEnabled
+
+on runningVoiceOver()
+    set matches to current application's NSRunningApplication's runningApplicationsWithBundleIdentifier:"com.apple.VoiceOver"
+    set matchCount to matches's |count|() as integer
+    if matchCount is 1 then return matches's firstObject()
+    if matchCount is 0 and not my voiceOverIsRunning() then return missing value
+    error "The running VoiceOver instance could not be identified."
+end runningVoiceOver
+
+on instanceToken(voiceOverApp)
+    set processIdentifier to voiceOverApp's processIdentifier() as integer
+    if processIdentifier < 1 then error "The running VoiceOver instance has no process ID."
+    -- VoiceOver is launched by launchd, so NSRunningApplication can omit its launch date.
+    set launchTimestamp to my processField(processIdentifier, "lstart")
+    if launchTimestamp is "" or (voiceOverApp's isTerminated() as boolean) then error "The running VoiceOver instance has no launch time."
+    return (processIdentifier as text) & ":" & launchTimestamp
+end instanceToken
+
+on processField(processIdentifier, fieldName)
+    set output to do shell script "LC_ALL=C TZ=UTC /bin/ps -p " & processIdentifier & " -o " & quoted form of (fieldName & "=")
+    set outputString to current application's NSString's stringWithString:output
+    set whitespace to current application's NSCharacterSet's whitespaceAndNewlineCharacterSet()
+    return (outputString's stringByTrimmingCharactersInSet:whitespace) as text
+end processField
+
+on turnVoiceOverOff(expectedInstance)
+    set voiceOverApp to my runningVoiceOver()
+    if voiceOverApp is missing value then return "changed"
+    if my instanceToken(voiceOverApp) is not expectedInstance then return "changed"
+
+    -- A disconnect right after startup can arrive before VoiceOver will process Command-F5.
+    set processAge to my processField(voiceOverApp's processIdentifier() as integer, "etime")
+    if processAge is in {"00:00", "00:01", "00:02", "00:03"} then
+        delay 3
+        set voiceOverApp to my runningVoiceOver()
+        if voiceOverApp is missing value then return "changed"
+        if my instanceToken(voiceOverApp) is not expectedInstance then return "changed"
+    end if
+
+    -- Quitting the app can leave the system accessibility setting enabled.
+    if voiceOverApp's isTerminated() as boolean then return "changed"
+    if not my voiceOverIsEnabled() then return "stopped"
+    with timeout of 2 seconds
+        tell application "System Events" to key code 96 using {command down} -- Command-F5
+    end timeout
+    return "stopped"
+end turnVoiceOverOff
 
 on readPhrase()
     my requireVoiceOver()

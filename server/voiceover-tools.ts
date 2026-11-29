@@ -5,6 +5,8 @@ import { z } from 'zod/v4'
 const inputScript = 'send-key.applescript'
 const observationScript = 'observe.applescript'
 const afterLastCharacter = '(?![\\s\\S])'
+const startupTimeoutMs = 5000
+const shutdownTimeoutMs = 15000
 
 const actionSchema = z.enum([
   'vo-next', 'vo-previous', 'vo-interact', 'vo-stop-interacting',
@@ -49,6 +51,12 @@ export type RunScript = (
   options?: Options
 ) => Promise<string>
 
+type LifecycleResult = {
+  outcome: 'started' | 'already-running' | 'stopped' | 'not-owned' | 'blocked'
+  voiceOverRunning?: boolean
+  message?: string
+}
+
 type ObserveResult = {
   outcome: 'observed' | 'blocked'
   message?: string
@@ -77,21 +85,77 @@ function targetArgs({ bundleId, windowTitle, processId }: Target) {
   return processId === undefined ? [bundleId, windowTitle] : [bundleId, windowTitle, String(processId)]
 }
 
-export function createVoiceOverTools({ runScript, platform = process.platform }: {
+export function createVoiceOverTools({ runScript, startVoiceOver, platform = process.platform }: {
   runScript: RunScript
+  startVoiceOver: () => Promise<void>
   platform?: NodeJS.Platform
 }) {
-  let active = false
+  let active: Promise<unknown> | undefined
+  let cleanupTask: Promise<LifecycleResult> | undefined
+  let ownedInstance = ''
 
   async function withTarget<T>(operation: () => Promise<T>, blocked: (message: string) => T): Promise<T> {
     if (platform !== 'darwin') return blocked('Use an interactive macOS desktop.')
+    if (cleanupTask) return blocked('The VoiceOver MCP is shutting down.')
     if (active) return blocked('Another VoiceOver tool is using this desktop.')
 
-    active = true
+    const task = Promise.resolve().then(operation)
+    active = task
     try {
-      return await operation()
+      return await task
     } finally {
-      active = false
+      active = undefined
+    }
+  }
+
+  function lifecycleBlocked(message: string): LifecycleResult {
+    return { outcome: 'blocked', message }
+  }
+
+  async function readInstance(options?: Options) {
+    const instance = await runScript(observationScript, ['instance'], options)
+    if (instance !== ownedInstance) ownedInstance = ''
+    return instance
+  }
+
+  async function readStatus(options?: Options) {
+    const output = await runScript(observationScript, ['status'], options)
+    if (output !== 'on' && output !== 'off') throw new Error('VoiceOver status is unavailable.')
+    return output === 'on'
+  }
+
+  async function waitForState<T>(read: () => Promise<T | undefined>, timeoutMs: number) {
+    const deadline = performance.now() + timeoutMs
+    while (true) {
+      const state = await read()
+      if (state !== undefined) return state
+      const remaining = deadline - performance.now()
+      if (remaining <= 0) throw new Error('VoiceOver did not change state before the timeout.')
+      await delay(Math.min(150, remaining))
+    }
+  }
+
+  async function stopVoiceOver(options?: Options): Promise<LifecycleResult> {
+    try {
+      const current = await readInstance(options)
+      if (!ownedInstance) return { outcome: 'not-owned', voiceOverRunning: Boolean(current) && await readStatus(options) }
+      options?.signal?.throwIfAborted()
+
+      // The helper checks the same instance again before turning VoiceOver off.
+      const outcome = await runScript(observationScript, ['quit', ownedInstance])
+      if (outcome === 'changed') {
+        ownedInstance = ''
+        return { outcome: 'not-owned', voiceOverRunning: await readStatus() }
+      }
+      if (outcome !== 'stopped') throw new Error('The VoiceOver quit result could not be verified.')
+      const voiceOverRunning = await waitForState(async () => {
+        if (!(await readStatus())) return false
+        if (await readInstance() !== current) return true
+      }, shutdownTimeoutMs)
+      ownedInstance = ''
+      return { outcome: 'stopped', voiceOverRunning }
+    } catch (error) {
+      return lifecycleBlocked(describeError(error))
     }
   }
 
@@ -116,6 +180,12 @@ export function createVoiceOverTools({ runScript, platform = process.platform }:
   }
 
   return {
+    cleanup() {
+      cleanupTask ??= Promise.resolve(active).catch(() => {}).then(() =>
+        ownedInstance ? stopVoiceOver() : { outcome: 'not-owned' })
+      return cleanupTask
+    },
+
     voiceover_status: {
       description: 'Check whether VoiceOver is running without starting VoiceOver or inspecting the foreground app.',
       inputSchema: statusInput,
@@ -123,12 +193,47 @@ export function createVoiceOverTools({ runScript, platform = process.platform }:
       async run(_args: z.infer<typeof statusInput>, options?: Options) {
         if (platform !== 'darwin') return { outcome: 'blocked', platform, message: 'Use an interactive macOS desktop.' }
         try {
-          const output = await runScript(observationScript, ['status'], options)
-          if (output !== 'on' && output !== 'off') throw new Error('VoiceOver status is unavailable.')
-          return { platform, voiceOverRunning: output === 'on' }
+          return { platform, voiceOverRunning: await readStatus(options) }
         } catch (error) {
           return { outcome: 'blocked', platform, message: describeError(error) }
         }
+      }
+    },
+
+    voiceover_start: {
+      description: 'Start VoiceOver through the macOS VoiceOverStarter without opening System Settings. Use only for a developer-authorized QA run. Leave a running VoiceOver session in place.',
+      inputSchema: statusInput,
+      annotations: { idempotentHint: true, destructiveHint: false, openWorldHint: false },
+      run(_args: z.infer<typeof statusInput>, options?: Options): Promise<LifecycleResult> {
+        return withTarget(async (): Promise<LifecycleResult> => {
+          try {
+            const current = await readInstance(options)
+            if (current) {
+              if (!(await readStatus(options))) return lifecycleBlocked('VoiceOver is still starting or shutting down.')
+              return { outcome: 'already-running', voiceOverRunning: true }
+            }
+            options?.signal?.throwIfAborted()
+
+            // Finish recording ownership after dispatch even if the client disconnects.
+            await startVoiceOver()
+            ownedInstance = await waitForState(async () => {
+              const instance = await readInstance()
+              if (instance && await readStatus()) return instance
+            }, startupTimeoutMs)
+            return { outcome: 'started', voiceOverRunning: true }
+          } catch (error) {
+            return lifecycleBlocked(describeError(error))
+          }
+        }, lifecycleBlocked)
+      }
+    },
+
+    voiceover_stop: {
+      description: 'During QA cleanup, turn off VoiceOver only if this MCP connection started the current instance. Restore temporary Activity settings before calling this tool.',
+      inputSchema: statusInput,
+      annotations: { idempotentHint: true, openWorldHint: false },
+      run(_args: z.infer<typeof statusInput>, options?: Options): Promise<LifecycleResult> {
+        return withTarget(() => stopVoiceOver(options), lifecycleBlocked)
       }
     },
 
