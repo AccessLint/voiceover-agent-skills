@@ -7,6 +7,8 @@ const observationScript = 'observe.applescript'
 const afterLastCharacter = '(?![\\s\\S])'
 const startupTimeoutMs = 5000
 const shutdownTimeoutMs = 15000
+const navigationObservationMs = 500
+const defaultObservationMs = 1000
 
 const actionSchema = z.enum([
   'vo-next', 'vo-previous', 'vo-interact', 'vo-stop-interacting',
@@ -32,7 +34,9 @@ const actInput = z.strictObject({
   text: z.string().min(1).max(1024).regex(new RegExp(`^[ -~]+${afterLastCharacter}`)).optional()
     .describe('Printable ASCII test data. Required only for type-test-text.'),
   observationMs: z.number().int().min(100).max(5000).optional()
-    .describe('Milliseconds to accept samples after the input helper returns. Defaults to 1000.')
+    .describe('Maximum time after input to accept samples. Defaults to 500 for sequential navigation and 1000 otherwise.'),
+  expectedPhrase: z.string().min(1).max(1024).optional()
+    .describe('Case-sensitive text to wait for in a fresh VoiceOver phrase. Return early once observed.')
 })
 
 const sampleSchema = z.object({
@@ -171,12 +175,12 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
     return { ...target, processId }
   }
 
-  async function sample(target: VerifiedTarget, options?: Options): Promise<Observation> {
-    await checkTarget(target, options)
+  async function sample(target: Target, options?: Options) {
+    const verifiedTarget = await checkTarget(target, options)
     const output = await runScript(observationScript, ['sample'], options)
     const timeMs = Date.now()
-    await checkTarget(target, options)
-    return { timeMs, ...sampleSchema.parse(JSON.parse(output)) }
+    await checkTarget(verifiedTarget, options)
+    return { target: verifiedTarget, observation: { timeMs, ...sampleSchema.parse(JSON.parse(output)) } }
   }
 
   return {
@@ -245,9 +249,7 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
         const blocked = (message: string): ObserveResult => ({ outcome: 'blocked', message })
         return withTarget(async () => {
           try {
-            const verifiedTarget = await checkTarget(target, options)
-            const observation = await sample(verifiedTarget, options)
-            return { outcome: 'observed', target: verifiedTarget, observation }
+            return { outcome: 'observed', ...await sample(target, options) }
           } catch (error) {
             return blocked(describeError(error))
           }
@@ -259,32 +261,36 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
       description: 'Send one guarded VoiceOver or keyboard action to the specified foreground test window while sampling phrases and cursors. Verify the current item before activating or typing.',
       inputSchema: actInput,
       annotations: { idempotentHint: false, openWorldHint: true },
-      async run({ target, action, text, observationMs = 1000 }: z.infer<typeof actInput>, options?: Options): Promise<ActResult> {
+      async run({ target, action, text, observationMs, expectedPhrase }: z.infer<typeof actInput>, options?: Options): Promise<ActResult> {
         const blocked = (message: string): ActResult => ({ outcome: 'blocked', actionStatus: 'not-sent', message })
         if ((action === 'type-test-text') !== (text !== undefined)) {
           return blocked('Supply text only for type-test-text.')
         }
 
         return withTarget(async () => {
-          let verifiedTarget: VerifiedTarget
-          let baseline: Observation
+          let initial: Awaited<ReturnType<typeof sample>>
           try {
-            verifiedTarget = await checkTarget(target, options)
-            baseline = await sample(verifiedTarget, options)
+            initial = await sample(target, options)
             options?.signal?.throwIfAborted()
           } catch (error) {
             return blocked(describeError(error))
           }
 
+          const { target: verifiedTarget, observation: baseline } = initial
           const details = { target: verifiedTarget, action, baseline }
           const inputArgs = action === 'type-test-text' && text !== undefined
             ? [action, verifiedTarget.bundleId, verifiedTarget.windowTitle, text, String(verifiedTarget.processId)]
             : [action, ...targetArgs(verifiedTarget)]
 
+          const sequentialNavigation = action === 'vo-next' || action === 'vo-previous'
+          const captureMs = observationMs ?? (sequentialNavigation ? navigationObservationMs : defaultObservationMs)
+          const stopOnCursor = expectedPhrase === undefined && observationMs === undefined && sequentialNavigation
+          let phraseWasAbsent = expectedPhrase !== undefined && !baseline.phrase.includes(expectedPhrase)
+          let expectedPhraseObserved = false
           const samples: Observation[] = []
           let deadline = Infinity
           const input = runScript(inputScript, inputArgs, options).then(
-            () => { deadline = performance.now() + observationMs },
+            () => { deadline = performance.now() + captureMs },
             (error: unknown) => {
               deadline = -Infinity
               throw error
@@ -293,7 +299,7 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
 
           const sampling = (async () => {
             while (performance.now() <= deadline) {
-              const next = await sample(verifiedTarget, options)
+              const { observation: next } = await sample(verifiedTarget, options)
               const remaining = deadline - performance.now()
               if (remaining < 0) break
               const previous = samples.at(-1)
@@ -302,6 +308,13 @@ export function createVoiceOverTools({ runScript, startVoiceOver, platform = pro
                   next.keyboardCursor !== previous.keyboardCursor) {
                 samples.push(next)
               }
+              if (expectedPhrase !== undefined) {
+                const matches = next.phrase.includes(expectedPhrase)
+                if (matches && phraseWasAbsent) expectedPhraseObserved = true
+                if (!matches) phraseWasAbsent = true
+              }
+              const cursorMoved = stopOnCursor && next.voiceOverCursor !== '' && next.voiceOverCursor !== baseline.voiceOverCursor
+              if (Number.isFinite(deadline) && (expectedPhraseObserved || cursorMoved)) break
               if (remaining === 0) break
               await delay(Math.min(150, remaining), undefined, { signal: options?.signal })
             }

@@ -33,7 +33,7 @@ function mockTools({ checkTarget = () => '123', sample = () => before, send = ()
       }
       if (script === 'send-key.applescript') {
         if (operation === 'target') return checkTarget(args)
-        if (operation === 'vo-next' || operation === 'type-test-text') return send(args)
+        if (operation === 'vo-next' || operation === 'vo-activate' || operation === 'type-test-text') return send(args)
       }
       throw new Error(`Unexpected script call: ${script} ${operation}`)
     },
@@ -57,6 +57,7 @@ test('act captures the baseline and a new phrase around one PID-guarded key', as
     script: 'send-key.applescript', args: ['vo-next', target.bundleId, target.windowTitle, '123'],
   }])
   assert.ok(calls.slice(0, pressIndex).some(({ args }) => args[0] === 'sample'))
+  assert.equal(calls.slice(0, pressIndex).filter(({ args }) => args[0] === 'target').length, 2)
   assert.ok(calls.slice(pressIndex + 1).some(({ args }) => args[0] === 'sample'))
   assert.ok(calls.slice(pressIndex + 1).some(({ args }) => args[0] === 'target' && args[3] === '123'))
   assert.ok('baseline' in result && result.baseline)
@@ -65,6 +66,34 @@ test('act captures the baseline and a new phrase around one PID-guarded key', as
   assert.ok(result.samples.some(({ phrase }) => phrase === after.phrase))
   assert.ok('after' in result && result.after)
   assert.equal(result.after.phrase, after.phrase)
+})
+
+test('default sequential navigation stops at a fresh cursor after delivery', async () => {
+  let sent = false
+  const { tools, calls } = mockTools({
+    sample: () => sent ? after : before,
+    send: () => { sent = true; return '' },
+  })
+
+  const result = await tools.voiceover_act.run({ target, action: 'vo-next' }, options)
+
+  assert.equal(result.outcome, 'observed')
+  assert.equal(result.after?.voiceOverCursor, after.voiceOverCursor)
+  assert.equal(calls.filter(({ args }) => args[0] === 'sample').length, 2)
+})
+
+test('an expected live announcement ignores a stale match and returns on its fresh occurrence', async () => {
+  const observations = [after, after, before, after]
+  let reads = 0
+  const { tools } = mockTools({ sample: () => observations[reads++] ?? after })
+
+  const result = await tools.voiceover_act.run({
+    target, action: 'vo-activate', expectedPhrase: after.phrase, observationMs: 3000,
+  }, options)
+
+  assert.equal(result.outcome, 'observed')
+  assert.deepEqual(result.samples?.map(({ phrase }) => phrase), [after.phrase, before.phrase, after.phrase])
+  assert.equal(reads, observations.length)
 })
 
 test('act can observe a transient phrase before the input helper returns', { timeout: 5000 }, async () => {

@@ -30,19 +30,35 @@ Before doing QA, confirm that the session exposes `voiceover_status`, `voiceover
 
 ## Start and stop VoiceOver
 
-1. Use `voiceover_status` to read the running state. Reuse VoiceOver if it is already running. If it is off and the requested run authorizes startup, call `voiceover_start`. The server uses macOS's bundled `VoiceOverStarter` and tracks the process it started. Confirm VoiceOver is running and the expected test window is in front.
+1. Use the running state from the initial `voiceover_status` check. Reuse VoiceOver if it is already running. If it is off and the requested run authorizes startup, call `voiceover_start`. The server uses macOS's bundled `VoiceOverStarter` and tracks the process it started. Use the startup result to confirm VoiceOver is running and verify the expected test window is in front.
 2. If another MCP connection is starting VoiceOver, wait for startup to settle and check `voiceover_status` again. For other startup failures, address the reported blocker before continuing.
-3. Restore the prior Activity and temporary settings while VoiceOver is still running. If the run received `outcome: started`, call `voiceover_stop` on the same connection. The server verifies the process it owns before sending `Command-F5` through System Events, and attempts the same cleanup when its standard input closes or it receives `SIGTERM`. Check the resulting state through `voiceover_status` and report any cleanup that could not be verified.
+3. Restore the prior Activity and temporary settings while VoiceOver is still running. If the run received `outcome: started`, call `voiceover_stop` on the same connection. The server verifies the process it owns before sending `Command-F5` through System Events, and attempts the same cleanup when its standard input closes or it receives `SIGTERM`. Use the returned `voiceOverRunning` state and recheck with `voiceover_status` if the result is unclear. Report any cleanup that could not be verified.
 
 ## Use a named QA Activity
 
-Use a named Activity when the user opts in to QA preferences. If the user asks to create a QA Activity or opts in and has no QA Activity yet, open **VoiceOver Utility → Activities → Add** and name it `VoiceOver QA` or use the requested name. Select the preference groups to override, then click **Set** for each one. For a basic visual QA preset, look for **Visuals → Panels and Menus → Show caption panel** and keep the current speech settings. Check which options the installed Utility offers. For recurring web QA, offer [automatic switching for the test site](#use-automatic-switching-for-a-test-site) when the user wants it. Use the Activity Chooser for ad hoc runs. Reserve `.voprefs` imports for deliberate transfers or backups outside the test run. [Apple’s VoiceOver Activities guide](https://support.apple.com/en-ie/guide/voiceover/vo35752/10/mac/26) · [Apple’s preferences export and import guide](https://support.apple.com/en-ie/guide/voiceover/vo27926/10/mac/26)
+Use **VoiceOver QA** for each test unless the user specifies another Activity or the case calls for a different configuration. Reuse the preset after the first setup. To create it, open **VoiceOver Utility → Activities → Add**, name it `VoiceOver QA`, and enable the **Voices**, **Navigation**, and **Visuals** groups. Click **Set** beside each group and apply these overrides.
+
+| Activity setting | Value |
+| --- | --- |
+| **Voices → Mute Speech** | On |
+| **Navigation → Synchronize keyboard focus and VoiceOver cursor** | Off |
+| **Navigation → Mouse pointer** | Ignores VoiceOver cursor |
+| **Visuals → Cursor → Show VoiceOver cursor** | Off |
+| **Visuals → Panels and Menus → Show caption panel** | On |
+
+Save each group with **Done**. Leave the other groups at their current settings and select the Activity manually for each run. For recurring web QA, use [automatic switching for the test site](#use-automatic-switching-for-a-test-site) when the user requests it. [Apple’s VoiceOver Activities guide](https://support.apple.com/guide/voiceover/vo35752/mac) · [Speech controls](https://support.apple.com/guide/voiceover/vo2682/mac) · [Cursor tracking](https://support.apple.com/guide/voiceover/vo15534/mac) · [Cursor controls](https://support.apple.com/guide/voiceover/cpvouviscursor/mac) · [Caption controls](https://support.apple.com/guide/voiceover/panels-and-menus-tab-cpvouviscap/mac)
 
 For manual selection, use the following sequence.
 
-1. With the test window in front and VoiceOver running, identify the prior Activity or default configuration. Confirm how to return to it before switching. If the requested Activity is already active, keep it. If the prior state or requested Activity is unclear, continue with current settings when the test permits it and report which Activity could be verified.
-2. To switch Activities, open the chooser with `VO-X`, move to the requested Activity with Up or Down, and press Return. Verify the selection from the announcement, chooser, or another available evidence channel. Recheck the test window and verify input and output on a predictable item. If the Activity affects speech or captions, verify that the chosen channel can capture the required announcement. Discard setup announcements and capture a fresh baseline.
+1. With the test window in front and VoiceOver running, identify the prior Activity or default configuration and how to restore it. If the requested Activity is already active, keep it.
+2. Open the chooser with `VO-X`, move to the requested Activity with Up or Down, and press Return once its name is confirmed. Verify that the Activity is active before starting the test. If the chooser or selection cannot be verified, pause and ask the user to select the Activity in the test window. Recheck the target and use a predictable item to verify MCP cursor and phrase samples. Discard setup announcements and capture a fresh baseline. If the case requires audible speech or visual output, use an Activity with the evidence channel it needs and restore the prior Activity afterward.
 3. If the test switched Activities, restore the prior Activity while VoiceOver is still running. Use `VO-X-X` when the QA selection was the only Activity change. If another Activity was selected or automatically applied during the run, use `VO-X` to select the recorded prior Activity. Verify restoration and report it as incomplete if it cannot be confirmed or the test no longer owns the foreground. [Apple’s Activity Chooser commands](https://support.apple.com/en-ie/guide/voiceover/vo35752/10/mac/26)
+
+If desktop computer use sends keys only to the target app, open the chooser system-wide with the guarded AppleScript helper from the skill directory. Use the bundle ID, exact window title, and process ID from the verified target. Handle the chooser through desktop controls and resume MCP observations after it closes.
+
+```sh
+/usr/bin/osascript scripts/send-key.applescript vo-activity-chooser APP-ID WINDOW-TITLE PID
+```
 
 ### Use automatic switching for a test site
 
@@ -52,7 +68,9 @@ For manual selection, use the following sequence.
 
 ## Use local VoiceOver MCP tools
 
-Use desktop interaction to select an Activity and bring the intended window forward. During QA, use MCP for supported inputs and for observations. Use desktop controls for commands the MCP cannot send and for supplementary evidence such as captions. The MCP keyboard helper sends VoiceOver chords with Control+Option. If the test Mac uses Caps Lock only, use desktop input for the affected chords.
+Use desktop interaction to select an Activity and bring the intended window forward. During QA, use MCP for supported inputs and for observations. Use desktop controls for commands the MCP cannot send and for case-specific audio or visual evidence. The MCP keyboard helper sends VoiceOver chords with Control+Option. If the test Mac uses Caps Lock only, use desktop input for the affected chords.
+
+With tracking off, VoiceOver navigation leaves keyboard focus independent. When a setup step needs the cursors to match, move keyboard focus to the intended control, then use `vo-to-keyboard` to move the VoiceOver cursor there. Confirm both locations before taking the measured action.
 
 1. Confirm the exact target app and window. For `voiceover_observe` and `voiceover_act`, use a target with `bundleId` and `windowTitle`, and include `processId` when the app instance has been verified. Use the tool’s exposed schema for the call.
 2. Call `voiceover_observe` to establish the target and baseline. For one test action, call `voiceover_act` with the same target and one supported action, such as `vo-next`, `vo-activate`, or `tab`. The server uses the bundled AppleScript helper to send the action and checks the target before delivery and around observation. Read the cursor and phrase observations before sending another command. The phrase is sampled from desktop-wide VoiceOver output and may be stale or unrelated. If an expected navigation changes the title, verify the new window or tab before using it as the next target.

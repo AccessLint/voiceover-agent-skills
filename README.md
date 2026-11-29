@@ -13,16 +13,12 @@ codex plugin marketplace add AccessLint/skills
 codex plugin add voiceover-testing@accesslint
 ```
 
-If the catalog is already registered, run `codex plugin marketplace upgrade accesslint` before installing.
-
 ### Claude Code
 
 ```sh
 claude plugin marketplace add AccessLint/skills
 claude plugin install voiceover-testing@accesslint
 ```
-
-To update an existing installation, run `claude plugin marketplace update accesslint`, then `claude plugin update voiceover-testing@accesslint`. Open a new session and invoke `/voiceover-testing:voiceover-test`.
 
 ### Release ZIP
 
@@ -32,7 +28,7 @@ The release ZIP contains the skill, AppleScript helpers, and prebuilt MCP server
 
 On the Mac you want to test, open a new Codex chat, select **VoiceOver Testing** from **AccessLint**, and send the suggested Safari smoke-test prompt.
 
-The agent checks the MCP connection before starting. The tools can start VoiceOver for an authorized test, observe the current phrase and cursors, and send one guarded command to the foreground test window. The agent reuses any existing VoiceOver session. When the server starts VoiceOver, the agent restores prior settings before asking the server to stop its own session. Desktop controls bring the test window forward and help with permission prompts or Activity setup. [VoiceOver setup and permissions](skills/voiceover-test/references/macos.md)
+The agent checks the MCP connection and uses the **VoiceOver QA** Activity by default. The Activity shows captions, mutes speech, hides the cursor outline, and keeps VoiceOver navigation independent of keyboard focus. The agent verifies the Activity is active and the MCP can capture evidence, then restores the prior Activity after the test. [Activity setup](skills/voiceover-test/references/macos.md#use-a-named-qa-activity) · [VoiceOver setup and permissions](skills/voiceover-test/references/macos.md)
 
 ## Try it on your site
 

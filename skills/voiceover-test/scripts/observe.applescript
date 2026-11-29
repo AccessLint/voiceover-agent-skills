@@ -82,10 +82,18 @@ on turnVoiceOverOff(expectedInstance)
     if voiceOverApp is missing value then return "changed"
     if my instanceToken(voiceOverApp) is not expectedInstance then return "changed"
 
-    -- A disconnect right after startup can arrive before VoiceOver will process Command-F5.
-    set processAge to my processField(voiceOverApp's processIdentifier() as integer, "etime")
-    if processAge is in {"00:00", "00:01", "00:02", "00:03"} then
-        delay 3
+    -- AppKit can report launch completion before VoiceOver handles Command-F5.
+    set processIdentifier to voiceOverApp's processIdentifier() as integer
+    set startupAges to {"00:00", "00:01", "00:02", "00:03"}
+    if my processField(processIdentifier, "etime") is in startupAges then
+        set processInfo to current application's NSProcessInfo's processInfo()
+        set readinessDeadline to (processInfo's systemUptime() as real) + 4.25
+        repeat while my processField(processIdentifier, "etime") is in startupAges
+            if voiceOverApp's isTerminated() as boolean then return "changed"
+            if not my voiceOverIsEnabled() then exit repeat
+            if (processInfo's systemUptime() as real) ≥ readinessDeadline then error "VoiceOver is still starting. Retry cleanup once it settles."
+            delay 0.1
+        end repeat
         set voiceOverApp to my runningVoiceOver()
         if voiceOverApp is missing value then return "changed"
         if my instanceToken(voiceOverApp) is not expectedInstance then return "changed"

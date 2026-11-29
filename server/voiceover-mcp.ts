@@ -11,8 +11,8 @@ const tools = createVoiceOverTools({ runScript, startVoiceOver })
 const { voiceover_status, voiceover_start, voiceover_stop, voiceover_observe, voiceover_act } = tools
 
 const stdio = serveStdio(() => {
-  const server = new McpServer({ name: 'voiceover-testing', version: '0.1.3' }, {
-    instructions: 'Use a developer-selected foreground macOS test window. Use voiceover_start for authorized QA and configure Activities in VoiceOver Utility. Restore temporary settings before calling voiceover_stop on the same connection. Confirm the current VoiceOver item before activating or typing.',
+  const server = new McpServer({ name: 'voiceover-testing', version: '0.1.4' }, {
+    instructions: 'Use a developer-selected foreground macOS test window. Use voiceover_start for authorized QA and select the VoiceOver QA Activity by default. Restore the prior Activity and temporary settings before calling voiceover_stop on the same connection. Confirm the current VoiceOver item before activating or typing.',
     supportedProtocolVersions: ['2026-07-28', '2025-11-25', '2025-06-18', '2024-11-05']
   })
   server.registerTool('voiceover_status', voiceover_status, async (args, ctx) =>

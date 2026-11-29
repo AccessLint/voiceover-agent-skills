@@ -74,6 +74,7 @@ test('stdio MCP supports initialization, tool discovery, and a read-only status 
     'voiceover_act', 'voiceover_observe', 'voiceover_start', 'voiceover_status', 'voiceover_stop',
   ])
   for (const tool of tools) assert.equal(tool.inputSchema.type, 'object')
+  assert.equal(tools.find(({ name }) => name === 'voiceover_act')?.inputSchema.properties.expectedPhrase.type, 'string')
 
   const result = await request('tools/call', { name: 'voiceover_status', arguments: {} })
   assert.ok(result.structuredContent && typeof result.structuredContent === 'object')

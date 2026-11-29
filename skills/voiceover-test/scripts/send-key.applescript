@@ -34,6 +34,9 @@ on run arguments
         if actionName is "close-test-tab" and (expectedWindow is missing value or expectedWindow is "") then
             error "Give the confirmed test window title before closing its tab."
         end if
+        if actionName is "vo-activity-chooser" and (expectedPID is missing value or expectedWindow is "") then
+            error "Give the confirmed test window title and process ID before opening the Activity Chooser."
+        end if
         return my sendInput(shortcut, missing value, item 2 of arguments, expectedWindow, expectedPID)
     end if
     error "Usage: osascript send-key.applescript frontmost | focus APP-ID | target APP-ID WINDOW-TITLE [PID] | ACTION APP-ID [WINDOW-TITLE [PID]] | type-test-text APP-ID WINDOW-TITLE TEXT [PID]"
@@ -189,6 +192,7 @@ on shortcutFor(actionName)
             {"vo-to-keyboard", 118, {control down, option down, shift down}}, ¬
             {"vo-activate", 49, {control down, option down}}, ¬
             {"vo-rotor", 32, {control down, option down}}, ¬
+            {"vo-activity-chooser", 7, {control down, option down}}, ¬
             {"close-test-tab", 13, {command down}}, ¬
             {"left", 123, {}}, {"right", 124, {}}, {"up", 126, {}}, {"down", 125, {}}, ¬
             {"return", 36, {}}, {"escape", 53, {}}, {"tab", 48, {}}, {"shift-tab", 48, {shift down}}}
