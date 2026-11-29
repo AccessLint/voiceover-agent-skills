@@ -2,7 +2,7 @@ use framework "Foundation"
 use scripting additions
 
 on run arguments
-    set usageText to "Usage: osascript observe.applescript [status | phrase | cursors | watch SECONDS (1-30)]"
+    set usageText to "Usage: osascript observe.applescript [status | phrase | cursors | sample | watch SECONDS (1-30)]"
     if (count of arguments) is 0 then set arguments to {"phrase"}
     set mode to item 1 of arguments
 
@@ -16,6 +16,9 @@ on run arguments
     end if
     if mode is "cursors" and (count of arguments) is 1 then
         return my readCursors()
+    end if
+    if mode is "sample" and (count of arguments) is 1 then
+        return my readSample()
     end if
 
     if mode is "watch" and (count of arguments) is 2 then
@@ -50,6 +53,11 @@ on readPhrase()
 end readPhrase
 
 on readCursors()
+    set {voiceOverItem, keyboardItem} to my readCursorValues()
+    return "VoiceOver cursor: " & voiceOverItem & linefeed & "Keyboard cursor: " & keyboardItem
+end readCursors
+
+on readCursorValues()
     my requireVoiceOver()
     with timeout of 2 seconds
         tell application id "com.apple.VoiceOver"
@@ -60,8 +68,16 @@ on readCursors()
 
     if voiceOverItem is missing value then set voiceOverItem to ""
     if keyboardItem is missing value then set keyboardItem to ""
-    return "VoiceOver cursor: " & voiceOverItem & linefeed & "Keyboard cursor: " & keyboardItem
-end readCursors
+    return {voiceOverItem as text, keyboardItem as text}
+end readCursorValues
+
+on readSample()
+    set spokenText to my readPhrase()
+    set {voiceOverItem, keyboardItem} to my readCursorValues()
+    set sampleRecord to {|phrase|:spokenText, |voiceOverCursor|:voiceOverItem, |keyboardCursor|:keyboardItem}
+    set jsonData to current application's NSJSONSerialization's dataWithJSONObject:sampleRecord options:0 |error|:(missing value)
+    return (current application's NSString's alloc()'s initWithData:jsonData encoding:(current application's NSUTF8StringEncoding)) as text
+end readSample
 
 on requireVoiceOver()
     if not my voiceOverIsRunning() then error "VoiceOver is off. Turn it on before sampling phrases or cursors."
