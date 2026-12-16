@@ -1,5 +1,17 @@
 # VoiceOver Testing
 
+> [!IMPORTANT]
+> **This project is archived.** [Screen Reader Lab](https://github.com/AccessLint/skills/tree/main/plugins/screen-reader-lab) is the maintained replacement for testing websites with VoiceOver.
+
+Screen Reader Lab runs Safari and VoiceOver in a dedicated local virtual machine on an Apple silicon Mac that supports a macOS 27 guest. It does not control Chrome or other apps on your Mac.
+
+- [Install `screen-reader-lab@accesslint` for Codex or Claude Code](https://github.com/AccessLint/skills/tree/main/plugins/screen-reader-lab#marketplace-prerequisites)
+- [Download the standalone desktop beta](https://github.com/AccessLint/skills/releases/tag/screen-reader-lab-v0.6.2)
+- [Report a Screen Reader Lab issue](https://github.com/AccessLint/skills/issues)
+
+<details>
+<summary>Original VoiceOver Testing documentation (archived)</summary>
+
 VoiceOver Testing lets a coding agent try a task in Safari, Chrome, or other app using the real macOS screen reader. The agent sends VoiceOver commands, captures what it announces, and checks where keyboard focus lands. That makes hands-on screen-reader testing repeatable and helps developers catch issues like a silent save confirmation or focus getting lost when a dialog closes.
 
 ## Installation
@@ -56,3 +68,5 @@ codex plugin add voiceover-testing@voiceover-testing-local
 ```
 
 Claude Code can load the checkout with `claude --plugin-dir "$PWD"`. To register the server on its own in Codex, run `codex mcp add voiceover -- node "$PWD/server/dist/voiceover-mcp.cjs"`.
+
+</details>
